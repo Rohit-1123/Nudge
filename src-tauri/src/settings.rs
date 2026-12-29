@@ -20,6 +20,8 @@ pub struct Settings {
     pub notifications: bool,
     pub sounds: bool,
     pub auto_update: bool,
+    pub voice: bool,
+    pub volume: f64,
 
     pub character: String,
     pub variant: String,
@@ -60,6 +62,8 @@ impl Default for Settings {
             notifications: true,
             sounds: true,
             auto_update: true,
+            voice: true,
+            volume: 0.5,
             character: "cat".into(),
             variant: "default".into(),
             accessory: "none".into(),
@@ -105,6 +109,7 @@ impl Settings {
         self.size = if self.size.is_finite() { self.size.clamp(0.6, 1.8) } else { 1.0 };
         self.opacity = if self.opacity.is_finite() { self.opacity.clamp(0.3, 1.0) } else { 1.0 };
         self.intensity = if self.intensity.is_finite() { self.intensity.clamp(0.3, 1.5) } else { 1.0 };
+        self.volume = if self.volume.is_finite() { self.volume.clamp(0.0, 1.0) } else { 0.5 };
         self.name = self.name.trim().chars().take(40).collect();
         self
     }

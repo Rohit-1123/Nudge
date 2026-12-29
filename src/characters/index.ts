@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { Cat } from "./Cat";
 import { Dog } from "./Dog";
+import { CAT, DOG, type Voice } from "./voice";
 
 export type Mood = "idle" | "look" | "tilt" | "sleep" | "annoyed" | "happy" | "celebrate";
 
@@ -16,6 +17,8 @@ export interface Character {
   nature: string;
   variants: { id: string; name: string }[];
   View: ComponentType<{ mood: Mood }>;
+  /** The sound for each emotion; a mood left out is silent. */
+  voice: Voice;
   /** Moves shared accessories from the cat's head to this one's. */
   fit: string;
 }
@@ -31,6 +34,7 @@ export const CHARACTERS: [Character, ...Character[]] = [
       { id: "midnight", name: "Midnight" },
     ],
     View: Cat,
+    voice: CAT,
     fit: "",
   },
   {
@@ -43,6 +47,7 @@ export const CHARACTERS: [Character, ...Character[]] = [
       { id: "snow", name: "Snow" },
     ],
     View: Dog,
+    voice: DOG,
     fit: "translate(0 2)",
   },
 ];

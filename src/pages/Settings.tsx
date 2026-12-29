@@ -48,7 +48,7 @@ function General() {
         <Switch label="Start in the tray" hint="The dashboard stays closed until you open it" checked={s.startMinimized} onChange={(startMinimized) => saveSettings({ startMinimized })} />
         <Switch label="Keep running in the tray when closed" checked={s.minimizeToTray} onChange={(minimizeToTray) => saveSettings({ minimizeToTray })} />
         <Switch label="Notifications" checked={s.notifications} onChange={(notifications) => saveSettings({ notifications })} />
-        <Switch label="Sound when a timer ends" checked={s.sounds} onChange={(sounds) => saveSettings({ sounds })} />
+        <Switch label="Sound when a timer ends" hint="A chime, unless your companion is there to say so" checked={s.sounds} onChange={(sounds) => saveSettings({ sounds })} />
         <Switch label="Get updates automatically" hint="Asks GitHub for a newer version once a day" checked={s.autoUpdate} onChange={(autoUpdate) => saveSettings({ autoUpdate })} />
         <Version />
       </div>

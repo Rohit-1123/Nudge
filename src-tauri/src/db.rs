@@ -136,12 +136,13 @@ pub fn dashboard(c: &Connection) -> Res<Value> {
         "longest": longest,
         "week": rows(c, "SELECT day, sum(focus_secs) secs FROM sessions
                          WHERE day > date('now', 'localtime', '-7 days') GROUP BY day", [])?,
-        "recent": rows(c, "SELECT * FROM (
-              SELECT 'session' type, s.id, ended_at at, coalesce(t.title, s.category) label, focus_secs secs, completed flag
+        "recent": rows(c, "SELECT type, label, max(at) at, sum(secs) secs, max(flag) flag, count(*) count FROM (
+              SELECT 'session' type, ended_at at, coalesce(t.title, s.category) label, focus_secs secs, completed flag
                 FROM sessions s LEFT JOIN tasks t ON t.id = s.task_id
-              UNION ALL SELECT 'distraction', id, at, target, 0, closed FROM distractions
-              UNION ALL SELECT 'task', id, done_at, title, 0, 1 FROM tasks WHERE done_at IS NOT NULL
-            ) ORDER BY at DESC LIMIT 6", [])?,
+              UNION ALL SELECT 'distraction', at, target, 0, closed FROM distractions
+              UNION ALL SELECT 'task', done_at, title, 0, 1 FROM tasks WHERE done_at IS NOT NULL
+            ) GROUP BY type, label, date(at, 'unixepoch', 'localtime'), type = 'distraction' AND flag
+              ORDER BY max(at) DESC LIMIT 5", [])?,
         "reward": crate::rewards::level(c)?,
     }))
 }
@@ -222,6 +223,19 @@ mod tests {
         c.execute("DELETE FROM tasks", []).unwrap();
         record_session(&c, &s, true).unwrap();
         assert_eq!(dashboard(&c).unwrap()["todaySecs"], 120);
+    }
+
+    #[test]
+    fn recent_activity_has_one_line_per_thing() {
+        let c = memory();
+        for closed in [1, 1, 1, 0] {
+            c.execute("INSERT INTO distractions (kind, target, closed) VALUES ('site', 'x.com', ?)", [closed]).unwrap();
+        }
+        let d = dashboard(&c).unwrap();
+        let mut counts: Vec<_> = d["recent"].as_array().unwrap().iter().map(|r| r["count"].as_i64().unwrap()).collect();
+        counts.sort();
+        assert_eq!(counts, [1, 3]);
+        assert_eq!(d["todayBlocked"], 3);
     }
 
     #[test]

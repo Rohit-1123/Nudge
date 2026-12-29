@@ -1,8 +1,9 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
-import { type Mood } from "../characters";
+import { characterOf, type Mood } from "../characters";
 import { Pet } from "../characters/Pet";
+import { speak } from "../characters/voice";
 import { api } from "../lib/api";
 import { clock, isBreak } from "../lib/format";
 import { useNudge, useSettings } from "../lib/store";
@@ -20,7 +21,14 @@ export default function Companion() {
   const press = useRef<{ x: number; y: number } | null>(null);
   const clear = useRef(0);
 
+  // Reads settings when it plays, so listeners set up once still use the current companion.
+  function voice(mood: Mood) {
+    const now = useNudge.getState().settings;
+    if (now?.voice && now.showCompanion) speak(characterOf(now.character).voice, mood, now.volume);
+  }
+
   function react(mood: Mood, text: string, ms: number) {
+    voice(mood);
     setReaction({ mood, text });
     clearTimeout(clear.current);
     clear.current = window.setTimeout(() => setReaction(null), ms);
@@ -60,7 +68,7 @@ export default function Companion() {
   useEffect(() => {
     setNapping(false);
     if (awake) return;
-    const t = setTimeout(() => setNapping(true), NAP_AFTER);
+    const t = setTimeout(() => { setNapping(true); voice("sleep"); }, NAP_AFTER);
     return () => clearTimeout(t);
   }, [awake, touched]);
 

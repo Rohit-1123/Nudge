@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { characterOf, type Mood } from "../characters";
 import { Pet } from "../characters/Pet";
+import { speak } from "../characters/voice";
 import { Behaviour, Looks } from "../components/CompanionSettings";
 import { Page, Panel } from "../components/ui";
 import { api } from "../lib/api";
@@ -23,7 +24,7 @@ export default function Companion() {
             <p className="mt-4 text-center text-muted">{characterOf(s.character).nature}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-1" role="group" aria-label="Preview a mood">
               {MOODS.map((m) => (
-                <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => setMood(m.id)}
+                <button key={m.id} type="button" aria-pressed={mood === m.id} onClick={() => { setMood(m.id); if (s.voice) speak(characterOf(s.character).voice, m.id, s.volume); }}
                   className={`btn btn-quiet ${mood === m.id ? "bg-sunken !text-ink" : ""}`}>{m.name}</button>
               ))}
             </div>

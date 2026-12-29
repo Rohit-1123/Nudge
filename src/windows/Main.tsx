@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { Award, ChartNoAxesColumn, House, ListTodo, RefreshCw, PawPrint, Settings as Gear, Timer } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Pet } from "../characters/Pet";
+import logo from "../../src-tauri/icon.svg";
 import { api } from "../lib/api";
 import { attempt, useNudge, useSettings } from "../lib/store";
 import Dashboard from "../pages/Dashboard";
@@ -56,7 +56,7 @@ export default function Main() {
     <div className="grid min-h-screen grid-cols-[13rem_minmax(0,1fr)] max-[56rem]:grid-cols-[4rem_minmax(0,1fr)]">
       <nav aria-label="Main" className="sticky top-0 flex h-screen flex-col gap-1 bg-side p-3">
         <a href="#/dashboard" aria-label="Nudge, dashboard" className="mb-4 flex h-12 items-center gap-2 px-1 text-lg font-semibold tracking-tight no-underline">
-          <Pet {...s} animated={false} className="size-8 shrink-0" />
+          <img src={logo} width="32" height="32" alt="" className="shrink-0" />
           <span className="max-[56rem]:hidden">Nudge</span>
         </a>
         {PAGES.map((p) => (

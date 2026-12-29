@@ -102,7 +102,7 @@ pub fn run_clock(app: AppHandle) {
                 Tick::Running => {
                     let _ = app.emit("timer", snapshot(&app));
                     beats += 1;
-                    if beats % 15 == 0 {
+                    if beats.is_multiple_of(15) {
                         persist(&app);
                         shell::tooltip(&app);
                     }
@@ -211,7 +211,8 @@ fn finish(app: &AppHandle) {
         }
     };
     let focus = done.kind.is_focus();
-    if s.sounds {
+    // The companion announces the end itself when it can be heard.
+    if s.sounds && !(s.voice && s.show_companion) {
         win::chime();
     }
     if focus {

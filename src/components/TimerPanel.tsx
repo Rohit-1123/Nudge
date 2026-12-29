@@ -9,7 +9,8 @@ import { Choice, NumberField } from "./ui";
 const minutesOf = (k: Kind, s: Settings) =>
   ({ pomodoro: s.pomodoroMin, deep: s.deepMin, custom: s.customMin, short_break: s.shortBreakMin, long_break: s.longBreakMin })[k];
 
-export function TimerPanel() {
+/** `simple` offers one break, the one that is due. */
+export function TimerPanel({ simple = false }: { simple?: boolean }) {
   const timer = useNudge((s) => s.timer)!;
   const s = useSettings();
   const { session, next, lastFocus } = timer;
@@ -45,6 +46,8 @@ export function TimerPanel() {
     setBusy(false);
   }
 
+  const due: Kind = next === "long_break" ? "long_break" : "short_break";
+  const kinds = (Object.keys(KINDS) as Kind[]).filter((k) => !simple || !isBreak(k) || k === due);
   const setCustom = (n: number) => saveSettings({ customMin: Math.min(480, Math.max(1, n)) });
 
   const status = !session
@@ -59,7 +62,7 @@ export function TimerPanel() {
         </p>
       ) : (
         <Choice label="Session type" value={kind} onChange={setKind}
-          options={(Object.keys(KINDS) as Kind[]).map((id) => ({ id, name: KINDS[id] }))} />
+          options={kinds.map((id) => ({ id, name: simple && isBreak(id) ? "Break" : KINDS[id] }))} />
       )}
 
       <div className="text-center">
@@ -75,9 +78,11 @@ export function TimerPanel() {
       </div>
 
       {/* The companion walks the session’s progress line. */}
-      <div className="w-full max-w-lg pr-20" aria-hidden="true">
+      <div className="w-full max-w-lg pr-20">
         <div className="transition-transform duration-1000 ease-linear" style={{ transform: `translateX(${progress * 100}%)` }}>
-          <Pet {...s} accessory={s.accessory} mood={mood} animated={s.animations} className="size-20" />
+          <a href="#/companion" title="Your companion" aria-label="Your companion" className="block w-20 rounded-xl">
+            <Pet {...s} mood={mood} animated={s.animations} className="size-20" />
+          </a>
         </div>
         <div className="-mt-1 -mr-20 h-1.5 overflow-hidden rounded-full bg-sunken">
           <div className="h-full origin-left bg-accent transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${progress})` }} />

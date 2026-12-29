@@ -28,6 +28,8 @@ export interface Settings {
   notifications: boolean;
   sounds: boolean;
   autoUpdate: boolean;
+  voice: boolean;
+  volume: number;
   character: string;
   variant: string;
   accessory: string;
@@ -78,7 +80,7 @@ export interface Dashboard {
   streak: number;
   longest: number;
   week: DaySecs[];
-  recent: { type: "session" | "distraction" | "task"; id: number; at: number; label: string; secs: number; flag: number }[];
+  recent: { type: "session" | "distraction" | "task"; at: number; label: string; secs: number; flag: number; count: number }[];
   reward: Reward;
 }
 export interface Analytics {

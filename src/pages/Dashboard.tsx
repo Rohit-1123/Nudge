@@ -1,8 +1,6 @@
-import { Pet } from "../characters/Pet";
 import { TimerPanel } from "../components/TimerPanel";
 import { Bar, Loaded, Page, Panel } from "../components/ui";
 import { Week } from "../components/Week";
-import { characterOf } from "../characters";
 import { api, type Dashboard as Data } from "../lib/api";
 import { day, duration, isBreak, iso, plural, show, time } from "../lib/format";
 import { useNudge, useQuery, useSettings } from "../lib/store";
@@ -19,8 +17,8 @@ export default function Dashboard() {
   return (
     <Page title={greeting(s.name)}>
       <div className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-5 max-[70rem]:grid-cols-1">
-        <TimerPanel />
-        <Loaded q={q} height={420}>{(d) => <Today d={d} />}</Loaded>
+        <TimerPanel simple />
+        <Loaded q={q} height={300}>{(d) => <Today d={d} />}</Loaded>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-5 max-[56rem]:grid-cols-1">
         <Panel title="Last seven days">
@@ -40,38 +38,42 @@ function Today({ d }: { d: Data }) {
   const live = session && !isBreak(session.kind) ? session.elapsedMs / 1000 : 0;
   const secs = d.todaySecs + live;
   const goal = s.dailyGoalMin * 60;
+  const rows: [string, string, string][] = [
+    ["Streak", plural(d.streak, "day"), "rewards"],
+    ["Level", String(d.reward.level), "rewards"],
+    ["Distractions blocked", String(d.todayBlocked), "analytics"],
+  ];
   return (
-    <div className="grid gap-5 max-[70rem]:grid-cols-2 max-sm:grid-cols-1">
-      <Panel title="Today">
-        <p className="num text-3xl font-medium tracking-tight">{duration(secs)}</p>
-        <p className="mt-1 mb-3 text-sm text-muted">{secs >= goal ? `Past your ${duration(goal)} goal` : `of a ${duration(goal)} goal`}</p>
-        <Bar label="Daily goal" value={secs / goal} />
-        <dl className="mt-5 grid gap-2">
-          {[["Streak", plural(d.streak, "day")], ["Sessions finished", d.todaySessions], ["Distractions blocked", d.todayBlocked]].map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="num font-medium">{v}</dd></div>
-          ))}
-        </dl>
-      </Panel>
-      <a href="#/companion" className="panel flex items-center gap-4 !p-4 no-underline transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0">
-        <Pet {...s} animated={false} className="size-16 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{characterOf(s.character).name}</span>
-          <span className="mb-2 block text-sm text-muted">Level {d.reward.level}</span>
-          <Bar label="Progress to the next level" value={(d.reward.xp - d.reward.from) / (d.reward.to - d.reward.from)} />
-        </span>
-      </a>
-    </div>
+    <Panel title="Today">
+      <p className="num text-3xl font-medium tracking-tight">{duration(secs)}</p>
+      <p className="mt-1 mb-3 text-sm text-muted">
+        {secs >= goal ? `Past your ${duration(goal)} goal` : `of a ${duration(goal)} goal`}{d.todaySessions > 0 && `, in ${plural(d.todaySessions, "session")}`}
+      </p>
+      <Bar label="Daily goal" value={secs / goal} />
+      <ul className="-mx-2 mt-4">
+        {rows.map(([name, value, page]) => (
+          <li key={name}>
+            <a href={`#/${page}`} className="flex min-h-10 items-center justify-between gap-3 rounded-lg px-2 no-underline transition-colors duration-150 hover:bg-sunken active:bg-rule">
+              <span className="text-muted">{name}</span><span className="num font-medium">{value}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
 function Recent({ d }: { d: Data }) {
-  if (!d.recent.length) return <p className="text-muted">Finished sessions, closed distractions and completed tasks will show up here.</p>;
-  const what = (r: Data["recent"][number]) =>
-    r.type === "session" ? `${duration(r.secs)}${r.flag ? "" : ", ended early"}` : r.type === "task" ? "Task done" : r.flag ? "Blocked" : "Warned";
+  if (!d.recent.length) return <p className="text-muted">What you focus on, finish and get pulled away by will show up here.</p>;
+  const what = (r: Data["recent"][number]) => {
+    if (r.type === "session") return `${duration(r.secs)}${r.flag ? "" : ", ended early"}`;
+    if (r.type === "task") return "Done";
+    return `${r.flag ? "Blocked" : "Warned"}${r.count > 1 ? ` ${r.count} times` : ""}`;
+  };
   return (
     <ul className="divide-y divide-rule">
       {d.recent.map((r) => (
-        <li key={`${r.type}${r.id}`} className="flex items-baseline gap-3 py-2 first:pt-0 last:pb-0">
+        <li key={`${r.type} ${r.label} ${r.at} ${r.flag}`} className="flex items-baseline gap-3 py-2 first:pt-0 last:pb-0">
           <span className="min-w-0 flex-1 truncate">{r.label}</span>
           <span className="text-sm text-muted">{what(r)}</span>
           <span className="num w-18 text-right text-sm text-muted">{iso(new Date(r.at * 1000)) === day() ? time(r.at) : show(new Date(r.at * 1000), { weekday: "short" })}</span>

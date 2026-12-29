@@ -16,7 +16,7 @@ Free. No account. Your data stays on your computer.
 
 You start a timer and get to work. Your companion sits in the corner and watches.
 
-If you open YouTube, Instagram, a game or anything else on your list, it frowns, stretches its paw across the screen and closes it. When the timer ends, it celebrates and you take a break.
+If you open YouTube, Instagram, a game or anything else on your list, it frowns, stretches its paw across the screen and closes it. When the timer ends, it celebrates and you take a break. It purrs, barks and grumbles to match its mood, and you can turn that off.
 
 ![The Nudge dashboard with a running timer, today's progress and recent activity](docs/dashboard.png)
 

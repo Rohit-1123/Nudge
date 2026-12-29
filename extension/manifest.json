@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Nudge",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Tells the Nudge desktop app when a site on your blocklist opens during a focus session.",
   "minimum_chrome_version": "120",
   "permissions": ["tabs", "storage", "alarms"],

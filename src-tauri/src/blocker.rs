@@ -22,6 +22,8 @@ pub struct Reaction {
     pub turn: u64,
     /// Targets being handled, or warned about recently.
     pub seen: Vec<(String, Instant)>,
+    /// The last tab counted. A page that asks "Leave site?" survives a close and must not count twice.
+    pub counted: Option<(i64, String)>,
 }
 
 /// Overlay coordinates, in CSS pixels relative to the overlay window.
@@ -118,7 +120,13 @@ fn close(app: &AppHandle, target: Target, kind: &'static str, pattern: &str, red
         Target::Tab { id, reply, .. } => {
             let action = if redirect { "redirect" } else { "close" };
             let sent = reply.send(json!({ "type": "act", "tabId": id, "action": action }).to_string()).is_ok();
-            record(app, kind, pattern, sent);
+            let tab = Some((id, pattern.to_string()));
+            let st = app.state::<App>();
+            let repeat = std::mem::replace(&mut st.reaction.lock().unwrap().counted, tab.clone()) == tab;
+            // Redirected tabs stay open, so coming back in one is a new distraction.
+            if redirect || !repeat {
+                record(app, kind, pattern, sent);
+            }
         }
         Target::App(w) => {
             let (app, pattern) = (app.clone(), pattern.to_string());
