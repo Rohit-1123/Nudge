@@ -1,0 +1,41 @@
+/* Transform and opacity only. --k scales how far things move. */
+.c-pet { display: block; overflow: visible; }
+.c-pet g, .c-pet path, .c-pet ellipse { transform-box: view-box; }
+.c-all { transform-origin: 100px 190px; }
+.c-body { transform-origin: 100px 190px; animation: c-breathe 4s ease-in-out infinite; }
+.c-head { transform-origin: 100px 116px; transition: transform 420ms var(--ease-out); }
+.c-tail { transform-origin: 138px 174px; animation: c-sway 5s ease-in-out infinite; }
+.c-wag { animation-duration: 1.6s; }
+.c-blink { animation: c-blink 5.2s infinite; }
+.c-gaze { transition: transform 300ms var(--ease-out); }
+
+[data-mood="look"] .c-gaze { transform: translateX(calc(-5px * var(--k))); }
+[data-mood="look"] .c-head { transform: translateX(calc(-3px * var(--k))); }
+[data-mood="tilt"] .c-head { transform: rotate(calc(11deg * var(--k))); }
+[data-mood="sleep"] .c-head { transform: translateY(7px) rotate(-4deg); }
+[data-mood="sleep"] .c-tail { animation: none; }
+[data-mood="sleep"] .c-body { animation-duration: 5.5s; }
+[data-mood="annoyed"] .c-head { transform: translateY(3px); }
+[data-mood="annoyed"] .c-tail { animation-duration: 0.7s; }
+[data-mood="happy"] .c-tail { animation-duration: 0.5s; }
+[data-mood="happy"] .c-all { animation: c-bounce 0.7s ease-in-out 3; }
+[data-mood="celebrate"] .c-all { animation: c-jump 0.8s ease-in-out infinite; }
+[data-mood="celebrate"] .c-tail { animation-duration: 0.4s; }
+.c-zzz path { animation: c-drift 3s ease-in-out infinite; }
+.c-zzz path + path { animation-delay: 0.6s; }
+
+[data-still] * { animation: none !important; transition: none !important; }
+
+@keyframes c-breathe { 50% { transform: scaleY(calc(1 + 0.018 * var(--k))); } }
+@keyframes c-sway { 0%, 100% { transform: rotate(calc(-5deg * var(--k))); } 50% { transform: rotate(calc(9deg * var(--k))); } }
+@keyframes c-blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.08); } }
+@keyframes c-bounce { 40% { transform: translateY(calc(-9px * var(--k))); } }
+@keyframes c-jump {
+  0%, 100% { transform: scale(1.04, 0.95); }
+  45% { transform: translateY(calc(-22px * var(--k))) scale(0.98, 1.03); }
+}
+@keyframes c-drift { 0%, 100% { opacity: 0.25; transform: translateY(3px); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .c-pet * { animation: none !important; transition: none !important; }
+}

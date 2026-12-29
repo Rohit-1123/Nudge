@@ -1,0 +1,86 @@
+import { listen } from "@tauri-apps/api/event";
+import { Award, ChartNoAxesColumn, House, ListTodo, RefreshCw, PawPrint, Settings as Gear, Timer } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Pet } from "../characters/Pet";
+import { api } from "../lib/api";
+import { attempt, useNudge, useSettings } from "../lib/store";
+import Dashboard from "../pages/Dashboard";
+
+const PAGES = [
+  { id: "dashboard", name: "Dashboard", icon: House, View: Dashboard },
+  { id: "tasks", name: "Tasks", icon: ListTodo, View: lazy(() => import("../pages/Tasks")) },
+  { id: "focus", name: "Focus", icon: Timer, View: lazy(() => import("../pages/Focus")) },
+  { id: "analytics", name: "Analytics", icon: ChartNoAxesColumn, View: lazy(() => import("../pages/Analytics")) },
+  { id: "companion", name: "Companion", icon: PawPrint, View: lazy(() => import("../pages/Companion")) },
+  { id: "rewards", name: "Rewards", icon: Award, View: lazy(() => import("../pages/Rewards")) },
+  { id: "settings", name: "Settings", icon: Gear, View: lazy(() => import("../pages/Settings")) },
+];
+
+export function useRoute() {
+  const read = () => location.hash.replace(/^#\/?/, "").split("/");
+  const [route, set] = useState(read);
+  useEffect(() => {
+    const on = () => set(read());
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return route;
+}
+
+function useTheme(theme: string) {
+  useEffect(() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.dataset.theme = theme === "system" ? (dark.matches ? "dark" : "light") : theme;
+    };
+    apply();
+    dark.addEventListener("change", apply);
+    return () => dark.removeEventListener("change", apply);
+  }, [theme]);
+}
+
+export default function Main() {
+  const s = useSettings();
+  const message = useNudge((n) => n.message);
+  const update = useNudge((n) => n.update);
+  const [id] = useRoute();
+  const page = PAGES.find((p) => p.id === id) ?? PAGES[0]!;
+  useTheme(s.theme);
+  useEffect(() => {
+    const off = listen<string>("open", (e) => { location.hash = `/${e.payload}`; });
+    return () => void off.then((f) => f());
+  }, []);
+  useEffect(() => { scrollTo(0, 0); }, [page.id]);
+
+  return (
+    <div className="grid min-h-screen grid-cols-[13rem_minmax(0,1fr)] max-[56rem]:grid-cols-[4rem_minmax(0,1fr)]">
+      <nav aria-label="Main" className="sticky top-0 flex h-screen flex-col gap-1 bg-side p-3">
+        <a href="#/dashboard" aria-label="Nudge, dashboard" className="mb-4 flex h-12 items-center gap-2 px-1 text-lg font-semibold tracking-tight no-underline">
+          <Pet {...s} animated={false} className="size-8 shrink-0" />
+          <span className="max-[56rem]:hidden">Nudge</span>
+        </a>
+        {PAGES.map((p) => (
+          <a key={p.id} href={`#/${p.id}`} aria-current={p === page ? "page" : undefined} title={p.name}
+            className={`flex h-10 items-center gap-3 rounded-lg px-3 font-medium no-underline transition-colors duration-150 max-[56rem]:justify-center max-[56rem]:px-0 ${
+              p === page ? "bg-surface text-ink shadow-knob" : "text-muted hover:bg-sunken hover:text-ink"}`}>
+            <p.icon size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span className="max-[56rem]:sr-only">{p.name}</span>
+          </a>
+        ))}
+        {update && (
+          <button type="button" className="btn btn-plain mt-auto !px-3" title={`Restart to get version ${update}`} onClick={() => attempt(api.installUpdate())}>
+            <RefreshCw size={16} aria-hidden="true" /><span className="max-[56rem]:sr-only">Restart to update</span>
+          </button>
+        )}
+      </nav>
+      <main className="mx-auto w-full max-w-6xl p-8 max-[56rem]:p-5">
+        <Suspense fallback={<div className="skeleton h-96" aria-busy="true" />}>
+          <page.View />
+        </Suspense>
+      </main>
+      {message && (
+        <p role="alert" className="fixed right-6 bottom-6 z-50 max-w-sm rounded-xl bg-board px-4 py-3 text-sm text-board-type shadow-panel">{message}</p>
+      )}
+    </div>
+  );
+}

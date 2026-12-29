@@ -1,0 +1,59 @@
+/* Coral, adapted for an app: warm paper, ink actions, one coral signal. */
+:root {
+  color-scheme: light;
+  --font-body: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: oklch(97% 0.006 55);
+  --color-side: oklch(94.8% 0.007 55);
+  --color-surface: oklch(99.2% 0.003 80);
+  --color-sunken: oklch(93.5% 0.008 55);
+  --color-ink: oklch(21% 0.012 38);
+  --color-muted: oklch(47% 0.013 45);
+  --color-rule: oklch(89% 0.008 55);
+  --color-field: oklch(62% 0.012 50);
+  --color-accent: oklch(68% 0.145 32);
+  --color-accent-soft: oklch(68% 0.145 32 / 0.16);
+  --color-focus: oklch(54% 0.17 30);
+  --color-error: oklch(50% 0.18 27);
+  --color-board: oklch(22% 0.011 40);
+  --color-board-type: oklch(96.5% 0.006 70);
+  --shadow-panel: 0 1px 2px oklch(32% 0.03 50 / 0.06), 0 8px 24px -16px oklch(32% 0.03 50 / 0.18);
+  --shadow-knob: 0 1px 2px oklch(32% 0.03 50 / 0.22);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(19% 0.009 45);
+  --color-side: oklch(16.8% 0.009 45);
+  --color-surface: oklch(23% 0.01 45);
+  --color-sunken: oklch(28% 0.011 45);
+  --color-ink: oklch(95% 0.006 70);
+  --color-muted: oklch(72% 0.012 60);
+  --color-rule: oklch(30% 0.011 45);
+  --color-field: oklch(56% 0.012 50);
+  --color-accent: oklch(74% 0.125 32);
+  --color-accent-soft: oklch(74% 0.125 32 / 0.2);
+  --color-focus: oklch(78% 0.12 32);
+  --color-error: oklch(74% 0.14 27);
+  --color-board: oklch(94% 0.007 70);
+  --color-board-type: oklch(20% 0.011 40);
+  --shadow-panel: 0 1px 2px oklch(7% 0.01 40 / 0.4);
+  --shadow-knob: 0 1px 2px oklch(7% 0.01 40 / 0.5);
+}
+
+/* Coats. A character's variants are the data-fur values that start with its id. */
+[data-fur] {
+  --line: oklch(27% 0.02 40);
+  --blush: oklch(74% 0.1 25);
+  --cloth: oklch(60% 0.16 30);
+  --cloth-2: oklch(50% 0.14 30);
+  --metal: oklch(82% 0.13 85);
+  --shine: oklch(99% 0 0);
+}
+[data-fur="cat-ash"] { --fur: oklch(72% 0.012 60); --fur-2: oklch(58% 0.014 55); --belly: oklch(95% 0.008 75); }
+[data-fur="cat-ginger"] { --fur: oklch(77% 0.115 62); --fur-2: oklch(65% 0.13 52); --belly: oklch(96% 0.02 80); }
+[data-fur="cat-midnight"] { --fur: oklch(40% 0.015 50); --fur-2: oklch(52% 0.016 50); --belly: oklch(92% 0.01 75); --line: oklch(18% 0.012 40); }
+[data-fur="dog-biscuit"] { --fur: oklch(83% 0.065 75); --fur-2: oklch(62% 0.09 58); --belly: oklch(97% 0.014 85); }
+[data-fur="dog-cocoa"] { --fur: oklch(56% 0.065 50); --fur-2: oklch(40% 0.05 45); --belly: oklch(90% 0.03 75); --line: oklch(22% 0.02 40); }
+[data-fur="dog-snow"] { --fur: oklch(95% 0.008 80); --fur-2: oklch(70% 0.015 60); --belly: oklch(99% 0.003 80); }

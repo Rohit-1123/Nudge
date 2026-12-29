@@ -1,0 +1,97 @@
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useRef, useState } from "react";
+import { type Mood } from "../characters";
+import { Pet } from "../characters/Pet";
+import { api } from "../lib/api";
+import { clock, isBreak } from "../lib/format";
+import { useNudge, useSettings } from "../lib/store";
+
+const NAP_AFTER = 120_000;
+const win = getCurrentWindow();
+
+export default function Companion() {
+  const s = useSettings();
+  const session = useNudge((n) => n.timer?.session ?? null);
+  const [reaction, setReaction] = useState<{ mood: Mood; text: string } | null>(null);
+  const [fidget, setFidget] = useState<Mood>("idle");
+  const [napping, setNapping] = useState(false);
+  const [touched, touch] = useState(0);
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const clear = useRef(0);
+
+  function react(mood: Mood, text: string, ms: number) {
+    setReaction({ mood, text });
+    clearTimeout(clear.current);
+    clear.current = window.setTimeout(() => setReaction(null), ms);
+  }
+
+  useEffect(() => {
+    const off = listen<{ mood: Mood; text: string; ms: number }>("react", ({ payload: p }) => react(p.mood, p.text, p.ms));
+    // Settle back onto the screen once a drag ends; Rust says no while the button is still down.
+    let settle = 0;
+    const later = () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(async () => { if (!(await api.companionMoved())) later(); }, 350);
+    };
+    const moved = win.onMoved(later);
+    return () => {
+      clearTimeout(settle);
+      void off.then((f) => f());
+      void moved.then((f) => f());
+    };
+  }, []);
+
+  // Glance around now and then.
+  useEffect(() => {
+    if (!s.animations || napping) return;
+    let t = 0;
+    const queue = () => {
+      t = window.setTimeout(() => {
+        setFidget(Math.random() < 0.5 ? "look" : "tilt");
+        t = window.setTimeout(() => { setFidget("idle"); queue(); }, 1600);
+      }, 7000 + Math.random() * 9000);
+    };
+    queue();
+    return () => { clearTimeout(t); setFidget("idle"); };
+  }, [s.animations, napping]);
+
+  const awake = !!session?.running && !isBreak(session.kind);
+  useEffect(() => {
+    setNapping(false);
+    if (awake) return;
+    const t = setTimeout(() => setNapping(true), NAP_AFTER);
+    return () => clearTimeout(t);
+  }, [awake, touched]);
+
+  const mood = reaction?.mood ?? (napping ? "sleep" : fidget);
+  return (
+    <div style={{ zoom: s.size, opacity: s.opacity }} className="flex h-[262px] w-[200px] flex-col items-center justify-end">
+      {reaction?.text && (
+        <p role="status" className="mb-1 max-w-[190px] rounded-xl bg-board px-3 py-1.5 text-center text-sm font-medium text-board-type">{reaction.text}</p>
+      )}
+      <button
+        type="button"
+        aria-label="Companion. Click to pet, double-click for the dashboard, right-click for the menu."
+        className="cursor-grab rounded-3xl active:cursor-grabbing"
+        onPointerDown={(e) => { if (e.button === 0) press.current = { x: e.screenX, y: e.screenY }; }}
+        onPointerMove={(e) => {
+          const p = press.current;
+          if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) > 4) {
+            press.current = null;
+            void win.startDragging();
+          }
+        }}
+        onPointerUp={() => { press.current = null; }}
+        onClick={() => { touch((n) => n + 1); react("happy", "", 2100); }}
+        onDoubleClick={() => void api.openMain()}
+        onContextMenu={(e) => { e.preventDefault(); void api.companionMenu(); }}
+      >
+        <Pet {...s} mood={mood} animated={s.animations} className="size-[160px]" />
+      </button>
+      <p className={`num mt-0.5 mb-1 h-7 rounded-full bg-board px-3 text-sm leading-7 font-medium text-board-type ${session && s.showTimer ? "" : "invisible"}`}>
+        {session ? `${clock(session.plannedMs - session.elapsedMs)}${session.running ? "" : " paused"}` : "00:00"}
+      </p>
+    </div>
+  );
+}
