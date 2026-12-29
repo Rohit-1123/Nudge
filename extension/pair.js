@@ -1,7 +1,7 @@
 const TEXT = {
   connected: "Connected. Your focus sessions now cover this browser.",
   offline: "Nudge isn't running on this computer. Open it and this will connect.",
-  unpaired: "In Nudge, open Settings, then Blocking, and copy the pairing code.",
+  unpaired: "Load this extension from the folder Nudge shows you, or paste a pairing code from Settings, then Blocking.",
   denied: "That code didn't work. Copy a fresh one from Settings, then Blocking.",
 };
 const show = (s) => (document.getElementById("status").textContent = TEXT[s] ?? TEXT.offline);

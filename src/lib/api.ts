@@ -102,7 +102,7 @@ export interface Analytics {
 }
 export interface Achievement { id: string; name: string; how: string; target: number; progress: number; unlockedAt: number | null }
 export interface Rewards { reward: Reward; achievements: Achievement[]; streak: number; longest: number }
-export interface Bridge { token: string; browsers: number; error: string | null; port: number }
+export interface Bridge { token: string; browsers: number; error: string | null; port: number; folder: string | null; /** Sites are listed but no browser can enforce them. */ blind: boolean }
 export interface Paw { from: [number, number]; to: [number, number]; scale: number; character: string; variant: string; intensity: number }
 
 export const api = {
@@ -131,7 +131,6 @@ export const api = {
   pickProgram: () => invoke<string | null>("pick_program"),
   bridge: () => invoke<Bridge>("bridge_info"),
   newToken: () => invoke<void>("bridge_new_token"),
-  openExtensionFolder: () => invoke<void>("open_extension_folder"),
 
   dashboard: () => invoke<Dashboard>("dashboard"),
   analytics: (from: string, to: string) => invoke<Analytics>("analytics", { from, to }),

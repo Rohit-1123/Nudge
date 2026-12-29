@@ -29,3 +29,11 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Nudge ${{ github.ref_name }}
+          releaseBody: Download Nudge-Setup.exe and run it. If you already have Nudge, it updates itself.
+      # A name without the version, so the README's download link always works.
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe Nudge-Setup.exe
+          gh release upload "$GITHUB_REF_NAME" Nudge-Setup.exe

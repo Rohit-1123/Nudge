@@ -1,62 +1,74 @@
+<div align="center">
+
+<img src="docs/pets.png" width="320" alt="A grey cat frowning and saying youtube.com? Really? beside a happy dog saying Done! +25 XP" />
+
 # Nudge
 
-A Windows focus timer with a cat or dog that sits on your desktop. When a site or app on your blocklist opens during a session, it reaches across the screen and closes it. Your data stays on your computer.
+**A cat or dog that lives on your desktop and keeps you focused.**
 
-## Run it
+[**Download Nudge for Windows**](https://github.com/Rohit-1123/Nudge/releases/latest/download/Nudge-Setup.exe)
 
-You need Node 20+, Rust (MSVC toolchain), the Visual Studio C++ Build Tools and WebView2 (built into Windows 11).
+Free. No account. Your data stays on your computer.
 
-```
-npm install
-npm run app        # development, with its own database
-npm run package    # installer, in src-tauri/target/release/bundle/nsis (needs the signing key, below)
-cd src-tauri && cargo test
-```
+</div>
 
-The installer is per user and needs no administrator rights. It is not code-signed, so SmartScreen will warn until you add a certificate under `bundle.windows` in `src-tauri/tauri.conf.json`.
+## What it does
 
-## Browser extension
+You start a timer and get to work. Your companion sits in the corner and watches.
 
-Works in Chrome, Edge and other Chromium browsers.
+If you open YouTube, Instagram, a game or anything else on your list, it frowns, stretches its paw across the screen and closes it. When the timer ends, it celebrates and you take a break.
 
-1. In Nudge, open Settings, Blocking and click **Extension folder**.
-2. Open `chrome://extensions` or `edge://extensions`, turn on developer mode, choose **Load unpacked** and pick that folder.
-3. Click **Copy pairing code** in Nudge, then click the Nudge icon in the browser and paste it.
+![The Nudge dashboard with a running timer, today's progress and recent activity](docs/dashboard.png)
 
-## Releases and updates
+- **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like.
+- **Distraction blocking.** You choose the websites and apps. Nothing is blocked outside a session.
+- **Tasks.** Write down what you're working on and see how long it really took.
+- **Progress.** Daily goals, streaks and charts of your week. Missing one day doesn't break your streak.
+- **Rewards.** Your companion levels up and earns a scarf, glasses, headphones and more.
 
-Nudge looks for a newer GitHub release once a day, downloads it, and installs it when you click **Restart to update**. Updates must be signed with the private key that matches `pubkey` in `src-tauri/tauri.conf.json`. Keep that key safe and never commit it: without it, installed copies can't be updated.
+![Choosing between the cat and the dog, their colours and accessories](docs/companion.png)
 
-Building locally: `export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/nudge.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""` before `npm run package`.
+## Install
 
-Once, give GitHub Actions the key: `gh secret set TAURI_SIGNING_PRIVATE_KEY --repo Rohit-1123/Nudge < ~/.tauri/nudge.key`
+1. [Download Nudge-Setup.exe](https://github.com/Rohit-1123/Nudge/releases/latest/download/Nudge-Setup.exe) and open it.
+2. If Windows says it protected your PC, click **More info**, then **Run anyway**. This appears because Nudge is new and doesn't have a paid certificate.
+3. Follow the installer. Nudge opens when you finish.
 
-For each release, raise `version` in `src-tauri/tauri.conf.json`, commit, then push a matching tag such as `v0.2.0`. The workflow in `.github/workflows/release.yml` does the rest.
+It works on Windows 10 and 11, and keeps itself up to date.
 
-## How it fits together
+## Set up website blocking
 
-Rust makes every decision; the windows only draw.
+Apps are blocked without any setup. For websites, your browser needs the Nudge extension. You do this once, and it works in Chrome, Edge, Brave and similar browsers, but not Firefox.
 
-| Where | What |
+1. In Nudge, open **Settings**, then **Blocking**. Click **Add common sites**, or type your own.
+2. Under **Connect your browser**, copy the address for your browser and paste it into the browser's address bar.
+3. Turn on **Developer mode** on that page.
+4. Click **Load unpacked**, paste the folder Nudge gives you, and choose **Select Folder**.
+
+Nudge says **1 browser connected** when it's ready.
+
+## Choose how strict it is
+
+| Mode | When you open a distraction |
 | --- | --- |
-| `src-tauri/src/timer.rs` | Timer state machine. Sleep pauses it, a crash recovers it. |
-| `src-tauri/src/focus.rs` | Shared state, the clock thread and the session lifecycle |
-| `src-tauri/src/rules.rs` | Matching sites and programs; allow rules win |
-| `src-tauri/src/blocker.rs` | One distraction from detection to record, including the paw |
-| `src-tauri/src/bridge.rs` | WebSocket for the extension on `127.0.0.1:47821` |
-| `src-tauri/src/win.rs` | Win32: foreground hook, window frame, polite close |
-| `src-tauri/src/rewards.rs` | XP, levels, streaks, achievements |
-| `src-tauri/src/shell.rs` | Windows, tray, menus, notifications |
-| `src-tauri/src/update.rs` | Signed updates from GitHub Releases |
-| `src-tauri/src/db.rs`, `migrations/` | SQLite schema, migrations and reports |
-| `src/windows`, `src/pages` | The dashboard, companion and paw windows, and the seven pages |
-| `src/characters` | The characters |
-| `extension/` | The Manifest V3 extension |
+| Gentle | Your companion complains, and nothing closes |
+| Normal | The paw reaches over and closes it |
+| Strict | It closes at once |
 
-**Safety.** Apps get the same request as clicking the X, so they can still ask to save; nothing is terminated. Browsers and Windows' own programs can't be added as blocked apps. If the paw animation fails, a timer finishes the close.
+## Questions
 
-**Privacy.** The extension compares addresses inside the browser and sends one only when it matches a rule during a session. The database keeps the rule that matched, not the address. The bridge accepts only extension origins with the pairing code.
+**A website still opens. Why?**
+Check that a focus session is running, that the site is on your list, and that **Settings, Blocking** says your browser is connected. Private windows need one more step: open the extension's details in your browser and allow it in Incognito.
 
-## Add a character, or use Rive or Lottie
+**Could I lose work when it closes an app?**
+Nudge asks the app to close, just like clicking its X, so you still get the chance to save.
 
-A character is a React component that shows a `mood` inside a 200 × 200 box. Add an entry to `src/characters/index.ts` and its coats to `src/tokens.css`. To use Rive or Lottie, install the player and make that entry's `View` a component that passes `mood` to it.
+**What does it know about me?**
+It doesn't record your screen, your typing or the pages you visit. When it blocks something, it notes which item on your list it was and when. The only thing it does online is check for updates, and you can turn that off.
+
+**How do I move, hide or quit it?**
+Drag your companion anywhere. Right-click it for the menu, or use the Nudge icon by the clock.
+
+---
+
+Want to build or change Nudge? See the [development guide](docs/DEVELOPMENT.md).

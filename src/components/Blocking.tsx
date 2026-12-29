@@ -1,6 +1,5 @@
-import { FolderOpen, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import { api, type BlockMode, type Rule } from "../lib/api";
 import { plural } from "../lib/format";
 import { attempt, saveSettings, useQuery, useSettings } from "../lib/store";
@@ -17,6 +16,7 @@ export function Blocking() {
   const rules = useQuery(api.rules);
   return (
     <div className="grid gap-5">
+      <Browser />
       <Panel title="When something distracting opens">
         <Choice label="Blocking mode" value={s.blockMode} onChange={(blockMode) => saveSettings({ blockMode })}
           options={[{ id: "gentle", name: "Gentle" }, { id: "normal", name: "Normal" }, { id: "strict", name: "Strict" }]} />
@@ -25,7 +25,6 @@ export function Blocking() {
           <Switch label="Show a reminder page instead of closing the tab" checked={s.redirect} onChange={(redirect) => saveSettings({ redirect })} />
         </div>
       </Panel>
-      <Browser />
       <Loaded q={rules} height={320}>
         {(all) => (
           <>
@@ -43,32 +42,51 @@ export function Blocking() {
   );
 }
 
+function Copy({ text, children }: { text: string; children: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button type="button" className="btn btn-plain" disabled={!text} onClick={async () => {
+      if (await attempt(navigator.clipboard.writeText(text))) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    }}>{copied ? "Copied" : children}</button>
+  );
+}
+
 function Browser() {
   const q = useQuery(api.bridge);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const off = listen("bridge", q.retry);
-    return () => void off.then((f) => f());
-  }, []);
   const b = q.data;
+  const steps = (
+    <ol className="mt-4 grid gap-4">
+      {[
+        ["Copy this address, paste it into your browser’s address bar, then turn on Developer mode.",
+          <><Copy text="chrome://extensions">Copy for Chrome</Copy><Copy text="edge://extensions">Copy for Edge</Copy></>],
+        ["Click Load unpacked, paste this folder into the Folder box, and choose Select Folder.",
+          <Copy text={b?.folder ?? ""}>Copy folder</Copy>],
+      ].map(([text, buttons], i) => (
+        <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
+          <span className="num text-muted">{i + 1}</span>
+          <div><p>{text}</p><div className="mt-2 flex flex-wrap gap-2">{buttons}</div></div>
+        </li>
+      ))}
+    </ol>
+  );
   return (
-    <Panel title="Browser extension">
-      <p role="status">{b?.error ?? (b?.browsers ? `${plural(b.browsers, "browser")} connected.` : "No browser connected. Website blocking needs the extension.")}</p>
-      <ol className="mt-3 list-decimal space-y-1 pl-5 text-muted">
-        <li>Open your browser’s extensions page and turn on developer mode.</li>
-        <li>Choose Load unpacked and pick the extension folder.</li>
-        <li>Click the Nudge icon in the browser and paste the pairing code.</li>
-      </ol>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="btn btn-plain" onClick={() => attempt(api.openExtensionFolder())}><FolderOpen size={16} /> Extension folder</button>
-        <button type="button" className="btn btn-plain" disabled={!b} onClick={async () => {
-          if (b && await attempt(navigator.clipboard.writeText(b.token))) {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
-          }
-        }}>{copied ? "Copied" : "Copy pairing code"}</button>
-        <Confirm className="btn btn-quiet" ask="Disconnect browsers and replace it" onConfirm={() => attempt(api.newToken()).then(q.retry)}>New code</Confirm>
-      </div>
+    <Panel title="Connect your browser">
+      <p role="status" className={b?.browsers ? "" : "text-muted"}>
+        {b?.error ?? (b?.browsers ? `${plural(b.browsers, "browser")} connected. Websites are blocked during focus sessions.` : "Websites aren’t blocked yet. Nudge needs its extension to see your tabs. You do this once per browser.")}
+      </p>
+      {b && !b.browsers && !b.error && steps}
+      <details className="mt-4">
+        <summary className="text-sm text-muted">{b?.browsers ? "Add another browser or replace the code" : "Still not connected?"}</summary>
+        {!!b?.browsers && steps}
+        <p className="mt-4 text-sm text-muted">Pairing is automatic. If it fails, click the Nudge icon in the browser and paste the pairing code. For private windows, allow the extension in Incognito on its details page.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Copy text={b?.token ?? ""}>Copy pairing code</Copy>
+          <Confirm className="btn btn-quiet" ask="Disconnect browsers and replace it" onConfirm={() => attempt(api.newToken()).then(q.retry)}>New code</Confirm>
+        </div>
+      </details>
     </Panel>
   );
 }

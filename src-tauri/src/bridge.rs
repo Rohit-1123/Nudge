@@ -16,7 +16,33 @@ use tokio_tungstenite::{
     },
 };
 
-pub const PORT: u16 = 47821;
+/// Debug builds can move it, so a test copy runs beside the installed app.
+pub fn port() -> u16 {
+    let test = if cfg!(debug_assertions) { std::env::var("NUDGE_PORT").ok() } else { None };
+    test.and_then(|p| p.parse().ok()).unwrap_or(47821)
+}
+
+/// Leaves the code beside the extension, so loading that folder is the whole setup.
+/// Web pages can't read it: the manifest exposes no files to them.
+pub fn share_token(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        return; // the development folder is the repository
+    }
+    let token = db::get::<String>(&app.state::<App>().db.lock().unwrap(), "token");
+    let file = app.path().resource_dir().map(|d| d.join("extension").join("pairing.json"));
+    if let Ok(f) = file {
+        if let Err(e) = std::fs::write(f, json!({ "token": token }).to_string()) {
+            eprintln!("nudge: automatic pairing is off: {e}");
+        }
+    }
+}
+
+/// True when websites are on the blocklist but no browser is connected to enforce it.
+pub fn blind(app: &AppHandle) -> bool {
+    let st = app.state::<App>();
+    let rules = db::rules(&st.db.lock().unwrap()).unwrap_or_default();
+    st.browsers.load(Ordering::SeqCst) == 0 && rules.iter().any(|r| r.enabled && !r.allow && r.kind == "site")
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
@@ -27,12 +53,14 @@ enum Incoming {
 }
 
 pub fn serve(app: AppHandle) {
+    share_token(&app);
+    let port = port();
     tauri::async_runtime::spawn(async move {
-        let listener = match TcpListener::bind(("127.0.0.1", PORT)).await {
+        let listener = match TcpListener::bind(("127.0.0.1", port)).await {
             Ok(l) => l,
             Err(e) => {
                 *app.state::<App>().bridge_error.lock().unwrap() =
-                    Some(format!("Port {PORT} is in use by another program ({e}). Close it and restart Nudge."));
+                    Some(format!("Port {port} is in use by another program ({e}). Close it and restart Nudge."));
                 let _ = app.emit("bridge", ());
                 return;
             }

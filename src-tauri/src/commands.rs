@@ -41,31 +41,32 @@ pub fn update_install(app: AppHandle) -> Res<()> {
 }
 
 #[tauri::command]
-pub fn bridge_info(st: S) -> Value {
+pub fn bridge_info(app: AppHandle, st: S) -> Value {
     json!({
         "token": db::get::<String>(&st.db.lock().unwrap(), "token"),
         "browsers": st.browsers.load(Ordering::SeqCst),
         "error": *st.bridge_error.lock().unwrap(),
-        "port": bridge::PORT,
+        "blind": bridge::blind(&app),
+        "folder": extension_dir(&app).ok(),
+        "port": bridge::port(),
     })
 }
 
 #[tauri::command]
-pub fn bridge_new_token(st: S) -> Res<()> {
+pub fn bridge_new_token(app: AppHandle, st: S) -> Res<()> {
     db::new_token(&st.db.lock().unwrap())?;
+    bridge::share_token(&app);
     let _ = st.bridge.send(true);
     Ok(())
 }
 
-/// The extension ships inside the app; this opens its folder so it can be loaded.
-#[tauri::command]
-pub fn open_extension_folder(app: AppHandle) -> Res<()> {
+/// The extension ships inside the app; browsers load it from this folder.
+fn extension_dir(app: &AppHandle) -> Res<String> {
     let bundled = app.path().resource_dir().map_err(err)?.join("extension");
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../extension");
     let dir = if cfg!(debug_assertions) { source.canonicalize().map_err(err)? } else { bundled };
-    // Explorer does not understand the \\?\ prefix.
-    let dir = dir.to_string_lossy().trim_start_matches(r"\\?\").to_string();
-    std::process::Command::new("explorer").arg(dir).spawn().map(|_| ()).map_err(err)
+    // Folder pickers do not understand the \\?\ prefix.
+    Ok(dir.to_string_lossy().trim_start_matches(r"\\?\").to_string())
 }
 
 // ---- Timer ---------------------------------------------------------------------------------

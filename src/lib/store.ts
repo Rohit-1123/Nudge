@@ -22,6 +22,7 @@ export async function connect() {
     listen<Timer>("timer", (e) => useNudge.setState({ timer: e.payload })),
     listen<Settings>("settings", (e) => useNudge.setState({ settings: e.payload })),
     listen<string>("update", (e) => useNudge.setState({ update: e.payload })),
+    listen("bridge", () => useNudge.setState((s) => ({ revision: s.revision + 1 }))),
     listen("changed", () => useNudge.setState((s) => ({ revision: s.revision + 1 }))),
   ]);
   useNudge.setState(await api.boot());

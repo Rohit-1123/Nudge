@@ -19,6 +19,7 @@ export function TimerPanel() {
   const [busy, setBusy] = useState(false);
   const categories = useQuery(api.categories).data ?? [];
   const tasks = useQuery(api.tasks).data ?? [];
+  const blind = useQuery(api.bridge).data?.blind;
   const open = tasks.filter((t) => !t.done_at);
 
   useEffect(() => { if (next) setKind(next); }, [next]);
@@ -115,6 +116,10 @@ export function TimerPanel() {
           </>
         )}
       </div>
+
+      {blind && !isBreak(shown) && (
+        <p className="text-center text-sm">Websites aren’t blocked yet. <a href="#/settings/blocking" className="font-medium">Connect your browser</a></p>
+      )}
     </section>
   );
 }

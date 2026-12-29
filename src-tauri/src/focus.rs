@@ -139,6 +139,9 @@ pub fn start(app: &AppHandle, kind: Kind, category: Option<String>, task_id: Opt
         core.last_tick = Instant::now();
     }
     changed(app);
+    if kind.is_focus() && crate::bridge::blind(app) {
+        shell::react(app, "tilt", "Connect your browser so I can block sites", 7000);
+    }
     if !kind.is_focus() {
         shell::notify(app, "Break started", "Step away for a bit. I’ll call you back.");
     }

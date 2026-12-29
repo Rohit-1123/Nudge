@@ -23,7 +23,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
-            commands::boot, commands::update_check, commands::update_install, commands::bridge_info, commands::bridge_new_token, commands::open_extension_folder,
+            commands::boot, commands::update_check, commands::update_install, commands::bridge_info, commands::bridge_new_token,
             commands::start, commands::set_running, commands::stop,
             commands::tasks, commands::task_save, commands::task_done, commands::task_delete,
             commands::categories, commands::category_add, commands::category_delete,

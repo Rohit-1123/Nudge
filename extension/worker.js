@@ -14,10 +14,21 @@ function setStatus(next) {
   chrome.runtime.sendMessage({ type: "status", status }).catch(() => {}); // the popup may be closed
 }
 
+/** The desktop app leaves its code in this folder; one typed into the popup is the fallback. */
+async function code() {
+  try {
+    const { token } = await (await fetch(chrome.runtime.getURL("pairing.json"), { cache: "no-store" })).json();
+    if (token) return token;
+  } catch {
+    // Loaded from somewhere the app does not manage.
+  }
+  return (await chrome.storage.local.get("token")).token;
+}
+
 async function connect() {
   if (connecting || socket) return;
   connecting = true;
-  const { token } = await chrome.storage.local.get("token");
+  const token = await code();
   connecting = false;
   if (!token) return setStatus("unpaired");
 
@@ -77,15 +88,21 @@ function blocked(url) {
   return hits.length && !hits.some((r) => r.allow) ? addr : null;
 }
 
-/** Looks at the one tab in front of the person. */
+let again = 0;
+
+/** Looks at the tabs a person can see or hear: the front tab of every window, and any tab playing sound. */
 async function check() {
   if (!socket) return connect();
   if (!session.active || socket.readyState !== WebSocket.OPEN) return;
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  const addr = blocked(tab?.url);
-  if (!addr) return;
-  const tabs = await chrome.tabs.query({ windowId: tab.windowId });
-  socket?.send(JSON.stringify({ type: "hit", tabId: tab.id, address: addr, index: tab.index, count: tabs.length }));
+  const all = await chrome.tabs.query({});
+  const found = all.filter((t) => (t.active || t.audible) && blocked(t.url));
+  for (const t of found) {
+    const count = all.filter((x) => x.windowId === t.windowId).length;
+    socket?.send(JSON.stringify({ type: "hit", tabId: t.id, address: blocked(t.url), index: t.index, count }));
+  }
+  // Look once more while something is open, in case a close failed or they came straight back.
+  clearTimeout(again);
+  if (found.length) again = setTimeout(check, 5000);
 }
 
 async function act({ tabId, action }) {
@@ -102,7 +119,7 @@ async function act({ tabId, action }) {
 }
 
 chrome.tabs.onActivated.addListener(check);
-chrome.tabs.onUpdated.addListener((_id, change) => change.url && check());
+chrome.tabs.onUpdated.addListener((_id, change) => (change.url || change.audible) && check());
 chrome.windows.onFocusChanged.addListener((id) => id !== chrome.windows.WINDOW_ID_NONE && check());
 chrome.storage.onChanged.addListener((change) => {
   if (!change.token) return;

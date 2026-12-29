@@ -4,7 +4,7 @@ import { Bar, Loaded, Page, Panel } from "../components/ui";
 import { Week } from "../components/Week";
 import { characterOf } from "../characters";
 import { api, type Dashboard as Data } from "../lib/api";
-import { duration, isBreak, plural, time } from "../lib/format";
+import { day, duration, isBreak, iso, plural, show, time } from "../lib/format";
 import { useNudge, useQuery, useSettings } from "../lib/store";
 
 function greeting(name: string) {
@@ -74,7 +74,7 @@ function Recent({ d }: { d: Data }) {
         <li key={`${r.type}${r.id}`} className="flex items-baseline gap-3 py-2 first:pt-0 last:pb-0">
           <span className="min-w-0 flex-1 truncate">{r.label}</span>
           <span className="text-sm text-muted">{what(r)}</span>
-          <span className="num w-18 text-right text-sm text-muted">{time(r.at)}</span>
+          <span className="num w-18 text-right text-sm text-muted">{iso(new Date(r.at * 1000)) === day() ? time(r.at) : show(new Date(r.at * 1000), { weekday: "short" })}</span>
         </li>
       ))}
     </ul>
