@@ -1,9 +1,10 @@
 import { FocusSettings } from "../components/FocusSettings";
 import { TimerPanel } from "../components/TimerPanel";
-import { Page, Panel } from "../components/ui";
+import { Choice, Page, Panel, Slider } from "../components/ui";
 import { api } from "../lib/api";
 import { plural } from "../lib/format";
-import { useNudge, useQuery, useSettings } from "../lib/store";
+import { AMBIENCES, setAmbience, type Ambience } from "../lib/ambience";
+import { saveSettings, useNudge, useQuery, useSettings } from "../lib/store";
 
 export default function Focus() {
   const s = useSettings();
@@ -14,6 +15,7 @@ export default function Focus() {
     <Page title="Focus">
       <div className="grid gap-5">
         <TimerPanel />
+        <Background />
         <div className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-5 max-[70rem]:grid-cols-1">
           <Panel title="Lengths and breaks"><FocusSettings /></Panel>
           <Panel title="This round">
@@ -24,5 +26,28 @@ export default function Focus() {
         </div>
       </div>
     </Page>
+  );
+}
+
+let previewEnds = 0;
+
+function Background() {
+  const s = useSettings();
+  const running = useNudge((n) => !!n.timer?.session?.running);
+  function choose(ambience: Ambience) {
+    saveSettings({ ambience });
+    clearTimeout(previewEnds);
+    if (running) return; // Main is already playing it
+    setAmbience(ambience, s.ambienceVolume);
+    previewEnds = window.setTimeout(() => {
+      if (!useNudge.getState().timer?.session?.running) setAmbience("none", 0);
+    }, 5000);
+  }
+  return (
+    <Panel title="Background sound">
+      <Choice label="Background sound" value={s.ambience} options={AMBIENCES} onChange={choose} />
+      <p className="mt-3 text-muted">{s.ambience === "none" ? "Pick one to hear it. It plays while you focus and stops for breaks." : "Plays while you focus and stops for breaks."}</p>
+      {s.ambience !== "none" && <div className="max-w-md"><Slider label="Volume" min={0.05} max={1} value={s.ambienceVolume} onChange={(ambienceVolume) => saveSettings({ ambienceVolume })} /></div>}
+    </Panel>
   );
 }

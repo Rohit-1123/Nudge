@@ -22,6 +22,10 @@ pub struct Settings {
     pub auto_update: bool,
     pub voice: bool,
     pub volume: f64,
+    pub ambience: String,
+    pub ambience_volume: f64,
+    pub weekly_recap: bool,
+    pub onboarded: bool,
 
     pub character: String,
     pub variant: String,
@@ -49,6 +53,8 @@ pub struct Settings {
 
     pub block_mode: BlockMode,
     pub redirect: bool,
+    /// Five-minute snoozes allowed in one session.
+    pub snoozes: u32,
 }
 
 impl Default for Settings {
@@ -64,6 +70,10 @@ impl Default for Settings {
             auto_update: true,
             voice: true,
             volume: 0.5,
+            ambience: "none".into(),
+            ambience_volume: 0.4,
+            weekly_recap: true,
+            onboarded: false,
             character: "cat".into(),
             variant: "default".into(),
             accessory: "none".into(),
@@ -88,6 +98,7 @@ impl Default for Settings {
             default_category: "Study".into(),
             block_mode: BlockMode::Normal,
             redirect: false,
+            snoozes: 1,
         }
     }
 }
@@ -110,6 +121,8 @@ impl Settings {
         self.opacity = if self.opacity.is_finite() { self.opacity.clamp(0.3, 1.0) } else { 1.0 };
         self.intensity = if self.intensity.is_finite() { self.intensity.clamp(0.3, 1.5) } else { 1.0 };
         self.volume = if self.volume.is_finite() { self.volume.clamp(0.0, 1.0) } else { 0.5 };
+        self.ambience_volume = if self.ambience_volume.is_finite() { self.ambience_volume.clamp(0.0, 1.0) } else { 0.4 };
+        self.snoozes = self.snoozes.min(5);
         self.name = self.name.trim().chars().take(40).collect();
         self
     }

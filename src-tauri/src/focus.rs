@@ -41,6 +41,13 @@ impl App {
         if db::get::<String>(&db, "token").is_none() {
             db::new_token(&db)?;
         }
+        // People who used Nudge before setup existed don't need it.
+        if let Some(mut saved) = db::get::<Value>(&db, "app") {
+            if saved.get("onboarded").is_none() {
+                saved["onboarded"] = json!(true);
+                db::set(&db, "app", &saved)?;
+            }
+        }
         let mut timer: Timer = db::get(&db, "timer").unwrap_or_default();
         if let Some(s) = timer.session.as_mut().filter(|s| s.running) {
             s.running = false;
@@ -57,6 +64,10 @@ impl App {
             update: Mutex::default(),
         })
     }
+}
+
+pub fn now() -> i64 {
+    std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs() as i64)
 }
 
 pub fn snapshot(app: &AppHandle) -> Value {
@@ -88,7 +99,7 @@ pub fn run_clock(app: AppHandle) {
         let st = app.state::<App>();
         let mut beats = 0u32;
         loop {
-            let tick = {
+            let (tick, woke) = {
                 let mut core = st.core.lock().unwrap();
                 while !core.timer.running() {
                     core = st.wake.wait(core).unwrap();
@@ -96,8 +107,12 @@ pub fn run_clock(app: AppHandle) {
                 let (mut core, _) = st.wake.wait_timeout(core, Duration::from_secs(1)).unwrap();
                 let delta = core.last_tick.elapsed();
                 core.last_tick = Instant::now();
-                core.timer.tick(delta.as_millis() as u64)
+                (core.timer.tick(delta.as_millis() as u64), core.timer.wake(now()))
             };
+            if woke && tick == Tick::Running {
+                shell::react(&app, "tilt", "Time’s up", 3000);
+                changed(&app);
+            }
             match tick {
                 Tick::Running => {
                     let _ = app.emit("timer", snapshot(&app));
@@ -129,13 +144,14 @@ pub fn start(app: &AppHandle, kind: Kind, category: Option<String>, task_id: Opt
             kind,
             category,
             task_id,
-            started_at: std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs() as i64),
+            started_at: now(),
             planned_ms: mins as u64 * 60_000,
             elapsed_ms: 0,
             running: true,
         });
         core.timer.recovered = false;
         core.timer.next = None;
+        core.timer.snooze = Default::default();
         core.last_tick = Instant::now();
     }
     changed(app);

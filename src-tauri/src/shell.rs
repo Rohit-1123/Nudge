@@ -15,7 +15,7 @@ use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
 /// Room for the speech bubble, the character and the timer, before scaling.
-const COMPANION: (f64, f64) = (200.0, 262.0);
+const COMPANION: (f64, f64) = (200.0, 278.0);
 
 fn settings(app: &AppHandle) -> Settings {
     app.state::<App>().core.lock().unwrap().settings.clone()
@@ -30,7 +30,13 @@ pub fn notify(app: &AppHandle, title: &str, body: &str) {
 }
 
 pub fn react(app: &AppHandle, mood: &str, text: &str, ms: u32) {
-    let _ = app.emit_to("companion", "react", json!({ "mood": mood, "text": text, "ms": ms }));
+    offer(app, mood, text, ms, None);
+}
+
+/// A reaction with a button in its speech bubble: a label, and `snooze` or the page to open.
+pub fn offer(app: &AppHandle, mood: &str, text: &str, ms: u32, action: Option<(&str, &str)>) {
+    let action = action.map(|(label, run)| json!({ "label": label, "run": run }));
+    let _ = app.emit_to("companion", "react", json!({ "mood": mood, "text": text, "ms": ms, "action": action }));
 }
 
 pub fn open_main(app: &AppHandle, page: Option<&str>) {

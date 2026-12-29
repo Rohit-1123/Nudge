@@ -16,14 +16,16 @@ Free. No account. Your data stays on your computer.
 
 You start a timer and get to work. Your companion sits in the corner and watches.
 
-If you open YouTube, Instagram, a game or anything else on your list, it frowns, stretches its paw across the screen and closes it. When the timer ends, it celebrates and you take a break. It purrs, barks and grumbles to match its mood, and you can turn that off.
+If you open YouTube, Instagram, a game or anything else on your list, it frowns, stretches its paw across the screen and closes it. When the timer ends, it celebrates and you take a break. Each mood has its own little tune, which you can turn down or off.
 
 ![The Nudge dashboard with a running timer, today's progress and recent activity](docs/dashboard.png)
 
 - **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like.
 - **Distraction blocking.** You choose the websites and apps. Nothing is blocked outside a session.
+- **Five more minutes.** Really need that video? Click **Give me 5 minutes** when the paw appears. You get one per session, or as many as you allow.
+- **Background sounds.** Rain, waves or soft noise while you focus. Off unless you want it.
 - **Tasks.** Write down what you're working on and see how long it really took.
-- **Progress.** Daily goals, streaks and charts of your week. Missing one day doesn't break your streak.
+- **Progress.** Daily goals, streaks and charts of your week. Missing one day doesn't break your streak. On Sunday evening your companion shows you how the week went.
 - **Rewards.** Your companion levels up and earns a scarf, glasses, headphones and more.
 
 ![Choosing between the cat and the dog, their colours and accessories](docs/companion.png)
@@ -40,6 +42,8 @@ It works on Windows 10 and 11, and keeps itself up to date.
 
 Apps are blocked without any setup. For websites, your browser needs the Nudge extension. You do this once, and it works in Chrome, Edge, Brave and similar browsers, but not Firefox.
 
+Nudge walks you through this the first time you open it. To do it later:
+
 1. In Nudge, open **Settings**, then **Blocking**. Click **Add common sites**, or type your own.
 2. Under **Connect your browser**, copy the address for your browser and paste it into the browser's address bar.
 3. Turn on **Developer mode** on that page.
@@ -52,7 +56,7 @@ Nudge says **1 browser connected** when it's ready.
 | Mode | When you open a distraction |
 | --- | --- |
 | Gentle | Your companion complains, and nothing closes |
-| Normal | The paw reaches over and closes it |
+| Normal | The paw reaches over and closes it, unless you ask for five minutes |
 | Strict | It closes at once |
 
 ## Questions

@@ -49,8 +49,13 @@ function General() {
         <Switch label="Keep running in the tray when closed" checked={s.minimizeToTray} onChange={(minimizeToTray) => saveSettings({ minimizeToTray })} />
         <Switch label="Notifications" checked={s.notifications} onChange={(notifications) => saveSettings({ notifications })} />
         <Switch label="Sound when a timer ends" hint="A chime, unless your companion is there to say so" checked={s.sounds} onChange={(sounds) => saveSettings({ sounds })} />
+        <Switch label="Weekly recap" hint="Your companion tells you on Sunday evening" checked={s.weeklyRecap} onChange={(weeklyRecap) => saveSettings({ weeklyRecap })} />
         <Switch label="Get updates automatically" hint="Asks GitHub for a newer version once a day" checked={s.autoUpdate} onChange={(autoUpdate) => saveSettings({ autoUpdate })} />
         <Version />
+        <div className="flex min-h-14 items-center justify-between gap-6 pt-2">
+          <span>First-time setup</span>
+          <button type="button" className="btn btn-plain" onClick={() => saveSettings({ onboarded: false })}>Run again</button>
+        </div>
       </div>
     </Panel>
   );

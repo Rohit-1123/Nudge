@@ -220,11 +220,12 @@ pub fn rule_delete(app: AppHandle, st: S, id: i64) -> Res<()> {
 }
 
 #[tauri::command]
-pub fn rules_import(app: AppHandle, st: S) -> Res<()> {
+pub fn rules_import(app: AppHandle, st: S, sites: Vec<String>) -> Res<()> {
     {
+        let sites = sites.iter().map(|s| rules::normalize_site(s)).collect::<Res<Vec<_>>>()?;
         let c = st.db.lock().unwrap();
-        for site in rules::DEFAULT_SITES {
-            db::add_rule(&c, "site", site, false, None)?;
+        for site in sites {
+            db::add_rule(&c, "site", &site, false, None)?;
         }
     }
     rules_changed(&app);
@@ -246,6 +247,14 @@ pub fn dashboard(st: S) -> Res<Value> {
 #[tauri::command]
 pub fn analytics(st: S, from: String, to: String) -> Res<Value> {
     db::analytics(&st.db.lock().unwrap(), &from, &to)
+}
+#[tauri::command]
+pub fn recap(st: S, back: u32) -> Res<Value> {
+    db::recap(&st.db.lock().unwrap(), back)
+}
+#[tauri::command(async)]
+pub fn snooze(app: AppHandle) -> Res<()> {
+    blocker::snooze(&app)
 }
 #[tauri::command]
 pub fn rewards_overview(st: S) -> Res<Value> {

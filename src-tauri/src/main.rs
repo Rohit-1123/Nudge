@@ -4,6 +4,7 @@ mod blocker;
 mod bridge;
 mod commands;
 mod db;
+mod recap;
 mod focus;
 mod rewards;
 mod rules;
@@ -29,7 +30,7 @@ fn main() {
             commands::categories, commands::category_add, commands::category_delete,
             commands::rules_list, commands::rule_add, commands::rule_toggle, commands::rule_delete,
             commands::rules_import, commands::pick_program,
-            commands::dashboard, commands::analytics, commands::rewards_overview,
+            commands::dashboard, commands::recap, commands::snooze, commands::analytics, commands::rewards_overview,
             commands::export_data, commands::clear_data, commands::data_location,
             commands::save_settings, commands::companion_moved, commands::companion_reset, commands::companion_menu,
             commands::open_main, commands::paw, commands::paw_landed, commands::paw_done, commands::paw_preview,
@@ -67,6 +68,7 @@ fn main() {
             }
             bridge::serve(h.clone());
             focus::run_clock(h.clone());
+            recap::watch(h.clone());
             if !cfg!(debug_assertions) {
                 update::watch(h.clone());
             }

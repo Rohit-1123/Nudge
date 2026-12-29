@@ -179,6 +179,31 @@ pub fn analytics(c: &Connection, from: &str, to: &str) -> Res<Value> {
     }))
 }
 
+/// The Monday-to-Sunday week `back` weeks before this one.
+pub fn recap(c: &Connection, back: u32) -> Res<Value> {
+    let (from, to): (String, String) = c
+        .query_row(
+            "SELECT date(m), date(m, '+6 days') FROM (SELECT date('now', 'localtime', '-6 days', 'weekday 1', ?) m)",
+            [format!("-{} days", back * 7)],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .map_err(err)?;
+    let r = [&from, &to];
+    let first = |sql: &str| rows(c, sql, r).map(|v| v.into_iter().next());
+    Ok(json!({
+        "secs": int(c, "SELECT sum(focus_secs) FROM sessions WHERE day BETWEEN ? AND ?", r)?,
+        "previous": int(c, "SELECT sum(focus_secs) FROM sessions WHERE day BETWEEN date(?, '-7 days') AND date(?, '-7 days')", r)?,
+        "sessions": int(c, "SELECT count(*) FROM sessions WHERE completed AND day BETWEEN ? AND ?", r)?,
+        "tasksDone": int(c, "SELECT count(*) FROM tasks WHERE date(done_at, 'unixepoch', 'localtime') BETWEEN ? AND ?", r)?,
+        "days": rows(c, "SELECT day, sum(focus_secs) secs FROM sessions WHERE day BETWEEN ? AND ? GROUP BY day", r)?,
+        "best": first("SELECT day, sum(focus_secs) secs FROM sessions WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY secs DESC LIMIT 1")?,
+        "category": first("SELECT category name, sum(focus_secs) secs FROM sessions WHERE day BETWEEN ? AND ? GROUP BY category ORDER BY secs DESC LIMIT 1")?,
+        "target": first("SELECT target, count(*) count FROM distractions WHERE day BETWEEN ? AND ? GROUP BY target ORDER BY count DESC LIMIT 1")?,
+        "from": from,
+        "to": to,
+    }))
+}
+
 #[cfg(test)]
 pub fn memory() -> Connection {
     let mut c = Connection::open_in_memory().unwrap();

@@ -1,9 +1,10 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, type BlockMode, type Rule } from "../lib/api";
+import { COMMON_SITES } from "../lib/sites";
 import { plural } from "../lib/format";
 import { attempt, saveSettings, useQuery, useSettings } from "../lib/store";
-import { Choice, Confirm, Loaded, Panel, Switch } from "./ui";
+import { Choice, Confirm, Loaded, Minutes, Panel, Switch } from "./ui";
 
 const MODES: Record<BlockMode, string> = {
   gentle: "Your companion objects, and nothing is closed.",
@@ -23,6 +24,7 @@ export function Blocking() {
         <p className="mt-3 text-muted">{MODES[s.blockMode]}</p>
         <div className="mt-2">
           <Switch label="Show a reminder page instead of closing the tab" checked={s.redirect} onChange={(redirect) => saveSettings({ redirect })} />
+          {s.blockMode === "normal" && <Minutes label="Five-minute snoozes" unit="a session" min={0} max={5} value={s.snoozes} onChange={(snoozes) => saveSettings({ snoozes })} />}
         </div>
       </Panel>
       <Loaded q={rules} height={320}>
@@ -30,7 +32,7 @@ export function Blocking() {
           <>
             <RuleList title="Blocked websites" kind="site" allow={false} rules={all} placeholder="youtube.com"
               empty="No websites yet. Add one, or start with the usual suspects."
-              aside={<button type="button" className="btn btn-plain" onClick={() => attempt(api.importRules())}>Add common sites</button>} />
+              aside={<button type="button" className="btn btn-plain" onClick={() => attempt(api.importRules(COMMON_SITES))}>Add common sites</button>} />
             <RuleList title="Always allowed websites" kind="site" allow rules={all} placeholder="youtube.com/playlist"
               empty="An allowed address wins over a blocked one, such as one playlist on a blocked site." />
             <RuleList title="Blocked apps" kind="app" allow={false} rules={all} placeholder="steam.exe"
@@ -54,10 +56,9 @@ function Copy({ text, children }: { text: string; children: string }) {
   );
 }
 
-function Browser() {
-  const q = useQuery(api.bridge);
-  const b = q.data;
-  const steps = (
+export function ConnectSteps() {
+  const b = useQuery(api.bridge).data;
+  return (
     <ol className="mt-4 grid gap-4">
       {[
         ["Copy this address, paste it into your browser’s address bar, then turn on Developer mode.",
@@ -72,15 +73,20 @@ function Browser() {
       ))}
     </ol>
   );
+}
+
+function Browser() {
+  const q = useQuery(api.bridge);
+  const b = q.data;
   return (
     <Panel title="Connect your browser">
       <p role="status" className={b?.browsers ? "" : "text-muted"}>
         {b?.error ?? (b?.browsers ? `${plural(b.browsers, "browser")} connected. Websites are blocked during focus sessions.` : "Websites aren’t blocked yet. Nudge needs its extension to see your tabs. You do this once per browser.")}
       </p>
-      {b && !b.browsers && !b.error && steps}
+      {b && !b.browsers && !b.error && <ConnectSteps />}
       <details className="mt-4">
         <summary className="text-sm text-muted">{b?.browsers ? "Add another browser or replace the code" : "Still not connected?"}</summary>
-        {!!b?.browsers && steps}
+        {!!b?.browsers && <ConnectSteps />}
         <p className="mt-4 text-sm text-muted">Pairing is automatic. If it fails, click the Nudge icon in the browser and paste the pairing code. For private windows, allow the extension in Incognito on its details page.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Copy text={b?.token ?? ""}>Copy pairing code</Copy>

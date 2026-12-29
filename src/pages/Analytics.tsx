@@ -17,6 +17,7 @@ export default function Analytics() {
   return (
     <Page title="Analytics" aside={
       <div className="flex flex-wrap items-center gap-3">
+        <a href="#/recap" className="btn btn-quiet no-underline">Weekly recap</a>
         {range === "custom" && (
           <span className="flex items-center gap-2 text-sm text-muted">
             <input type="date" className="field !w-38" aria-label="From" max={custom.to} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />

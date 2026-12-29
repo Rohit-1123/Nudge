@@ -7,6 +7,7 @@ let connecting = false;
 let status = "offline"; // offline | unpaired | denied | connected
 let session = { active: false, rules: [] };
 let retry = 1000;
+let closed = null; // the last tab Nudge closed, in case it is snoozed
 
 function setStatus(next) {
   status = next;
@@ -44,9 +45,11 @@ async function connect() {
     if (m.type === "ping") ws.send('{"type":"pong"}');
     if (m.type === "denied") setStatus("denied");
     if (m.type === "act") act(m);
+    if (m.type === "reopen" && closed?.id === m.tabId) reopen();
     if (m.type === "state") {
       retry = 1000;
       session = m;
+      refresh(m.version);
       if (status !== "connected") setStatus("connected");
       check();
     }
@@ -60,6 +63,15 @@ async function connect() {
     setTimeout(connect, retry);
     retry = Math.min(retry * 2, 30000);
   };
+}
+
+/** After Nudge updates, its new files are already in this folder. Try once per version to load them. */
+async function refresh(version) {
+  if (!version || version === chrome.runtime.getManifest().version) return;
+  const { tried } = await chrome.storage.local.get("tried");
+  if (tried === version) return;
+  await chrome.storage.local.set({ tried: version });
+  chrome.runtime.reload();
 }
 
 /** `host/path` without scheme, port, www or query. Null for anything that is not a website. */
@@ -108,6 +120,7 @@ async function check() {
 async function act({ tabId, action }) {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab || !blocked(tab.url)) return; // they already left
+  closed = { id: tabId, url: tab.url };
   if (action === "redirect") {
     await chrome.tabs.update(tabId, { url: chrome.runtime.getURL("reminder.html") });
     return;
@@ -116,6 +129,15 @@ async function act({ tabId, action }) {
   const tabs = await chrome.tabs.query({ windowId: tab.windowId });
   if (tabs.length === 1) await chrome.tabs.create({ windowId: tab.windowId });
   await chrome.tabs.remove(tabId).catch(() => {});
+}
+
+/** Snoozed: bring back the closed tab, or send the reminder page back to where it was. */
+async function reopen() {
+  const { id, url } = closed;
+  closed = null;
+  const tab = await chrome.tabs.get(id).catch(() => null);
+  if (!tab) await chrome.tabs.create({ url });
+  else if (tab.url === chrome.runtime.getURL("reminder.html")) await chrome.tabs.update(id, { url });
 }
 
 chrome.tabs.onActivated.addListener(check);

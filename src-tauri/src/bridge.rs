@@ -1,5 +1,5 @@
 //! Local WebSocket for the browser extension: loopback only, extension origins only, token first.
-use crate::{blocker, focus::App, db, rules, settings::BlockMode};
+use crate::{blocker, focus::App, db, rules};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::json;
@@ -80,18 +80,18 @@ pub fn serve(app: AppHandle) {
 /// What the extension needs right now: nothing at all unless a focus session is running.
 fn state(app: &AppHandle) -> String {
     let st = app.state::<App>();
-    let (active, category, s) = {
+    let (active, category) = {
         let core = st.core.lock().unwrap();
         let cat = core.timer.session.as_ref().map(|s| s.category.clone()).unwrap_or_default();
-        (core.timer.focusing(), cat, core.settings.clone())
+        (core.timer.focusing(), cat)
     };
-    let rules = if active { db::rules(&st.db.lock().unwrap()).unwrap_or_default() } else { vec![] };
+    let rules = if active { blocker::rules_now(app) } else { vec![] };
     let rules: Vec<_> = rules
         .iter()
         .filter(|r| rules::applies(r, "site", &category))
         .map(|r| json!({ "pattern": r.pattern, "allow": r.allow }))
         .collect();
-    json!({ "type": "state", "active": active, "rules": rules, "strict": s.block_mode == BlockMode::Strict }).to_string()
+    json!({ "type": "state", "active": active, "rules": rules, "version": app.package_info().version.to_string() }).to_string()
 }
 
 fn same(a: &str, b: &str) -> bool {

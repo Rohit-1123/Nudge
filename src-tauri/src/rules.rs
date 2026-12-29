@@ -12,9 +12,6 @@ pub struct Rule {
     pub enabled: bool,
 }
 
-pub const DEFAULT_SITES: [&str; 7] =
-    ["youtube.com", "instagram.com", "reddit.com", "x.com", "facebook.com", "netflix.com", "twitch.tv"];
-
 pub const BROWSERS: [&str; 8] = [
     "chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe", "arc.exe", "firefox.exe",
 ];

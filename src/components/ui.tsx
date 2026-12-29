@@ -87,7 +87,7 @@ export function Minutes({ label, unit = "min", value, min = 1, max = 480, onChan
       <label htmlFor={id}>{label}</label>
       <span className="flex items-center gap-2 text-sm text-muted">
         <NumberField id={id} min={min} max={max} value={value} onChange={onChange} />
-        <span className="w-14">{unit}</span>
+        <span className="w-16 whitespace-nowrap">{unit}</span>
       </span>
     </div>
   );

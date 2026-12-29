@@ -69,8 +69,8 @@ export function Behaviour() {
       <Switch label="Stay above other windows" checked={s.alwaysOnTop} onChange={(alwaysOnTop) => saveSettings({ alwaysOnTop })} />
       <Switch label="Click through" hint="Clicks reach whatever is behind. Turn it off here or from the tray." checked={s.clickThrough} onChange={(clickThrough) => saveSettings({ clickThrough })} />
       <Switch label="Show the timer" checked={s.showTimer} onChange={(showTimer) => saveSettings({ showTimer })} />
-      <Switch label="Voice" hint="Purrs, barks and grumbles to match its mood" checked={s.voice} onChange={(voice) => saveSettings({ voice })} />
-      <Slider label="Voice volume" min={0} max={1} value={s.volume} onChange={(volume) => saveSettings({ volume })} />
+      <Switch label="Mood sounds" hint="A short tune for each emotion" checked={s.voice} onChange={(voice) => saveSettings({ voice })} />
+      <Slider label="Sound volume" min={0} max={1} value={s.volume} onChange={(volume) => saveSettings({ volume })} />
       <Switch label="Animations" hint="Off also skips the paw; distractions still close" checked={s.animations} onChange={(animations) => saveSettings({ animations })} />
       <Slider label="Animation intensity" min={0.3} max={1.5} value={s.intensity} onChange={(intensity) => saveSettings({ intensity })} />
       <Slider label="Size" min={0.6} max={1.8} value={s.size} onChange={(size) => saveSettings({ size })} />

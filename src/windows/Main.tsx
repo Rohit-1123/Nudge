@@ -2,9 +2,12 @@ import { listen } from "@tauri-apps/api/event";
 import { Award, ChartNoAxesColumn, House, ListTodo, RefreshCw, PawPrint, Settings as Gear, Timer } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import logo from "../../src-tauri/icon.svg";
+import { setAmbience } from "../lib/ambience";
 import { api } from "../lib/api";
+import { isBreak } from "../lib/format";
 import { attempt, useNudge, useSettings } from "../lib/store";
 import Dashboard from "../pages/Dashboard";
+import { Setup } from "./Setup";
 
 const PAGES = [
   { id: "dashboard", name: "Dashboard", icon: House, View: Dashboard },
@@ -15,6 +18,8 @@ const PAGES = [
   { id: "rewards", name: "Rewards", icon: Award, View: lazy(() => import("../pages/Rewards")) },
   { id: "settings", name: "Settings", icon: Gear, View: lazy(() => import("../pages/Settings")) },
 ];
+
+const RECAP = { id: "recap", View: lazy(() => import("../pages/Recap")) };
 
 export function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, "").split("/");
@@ -44,13 +49,22 @@ export default function Main() {
   const message = useNudge((n) => n.message);
   const update = useNudge((n) => n.update);
   const [id] = useRoute();
-  const page = PAGES.find((p) => p.id === id) ?? PAGES[0]!;
+  const page = [...PAGES, RECAP].find((p) => p.id === id) ?? PAGES[0]!;
+  const session = useNudge((n) => n.timer?.session);
+  const focusing = !!session?.running && !isBreak(session.kind);
+  // This window lives on when closed to the tray, so the sound does too.
+  useEffect(() => setAmbience(focusing ? s.ambience : "none", s.ambienceVolume), [focusing, s.ambience, s.ambienceVolume]);
   useTheme(s.theme);
   useEffect(() => {
     const off = listen<string>("open", (e) => { location.hash = `/${e.payload}`; });
     return () => void off.then((f) => f());
   }, []);
   useEffect(() => { scrollTo(0, 0); }, [page.id]);
+
+  const toast = message && (
+    <p role="alert" className="fixed right-6 bottom-6 z-50 max-w-sm rounded-xl bg-board px-4 py-3 text-sm text-board-type shadow-panel">{message}</p>
+  );
+  if (!s.onboarded) return <><Setup />{toast}</>;
 
   return (
     <div className="grid min-h-screen grid-cols-[13rem_minmax(0,1fr)] max-[56rem]:grid-cols-[4rem_minmax(0,1fr)]">
@@ -78,9 +92,7 @@ export default function Main() {
           <page.View />
         </Suspense>
       </main>
-      {message && (
-        <p role="alert" className="fixed right-6 bottom-6 z-50 max-w-sm rounded-xl bg-board px-4 py-3 text-sm text-board-type shadow-panel">{message}</p>
-      )}
+      {toast}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Ambience } from "./ambience";
 
 export type Kind = "pomodoro" | "deep" | "custom" | "short_break" | "long_break";
 export type BlockMode = "gentle" | "normal" | "strict";
@@ -30,6 +31,10 @@ export interface Settings {
   autoUpdate: boolean;
   voice: boolean;
   volume: number;
+  ambience: Ambience;
+  ambienceVolume: number;
+  weeklyRecap: boolean;
+  onboarded: boolean;
   character: string;
   variant: string;
   accessory: string;
@@ -54,6 +59,7 @@ export interface Settings {
   defaultCategory: string;
   blockMode: BlockMode;
   redirect: boolean;
+  snoozes: number;
 }
 export interface TaskInput {
   id: number | null;
@@ -102,6 +108,18 @@ export interface Analytics {
   heatmap: DaySecs[];
   history: { id: number; kind: Kind; category: string; task: string | null; started_at: number; focus_secs: number; planned_secs: number; completed: number }[];
 }
+export interface Recap {
+  from: string;
+  to: string;
+  secs: number;
+  previous: number;
+  sessions: number;
+  tasksDone: number;
+  days: DaySecs[];
+  best: DaySecs | null;
+  category: { name: string; secs: number } | null;
+  target: { target: string; count: number } | null;
+}
 export interface Achievement { id: string; name: string; how: string; target: number; progress: number; unlockedAt: number | null }
 export interface Rewards { reward: Reward; achievements: Achievement[]; streak: number; longest: number }
 export interface Bridge { token: string; browsers: number; error: string | null; port: number; folder: string | null; /** Sites are listed but no browser can enforce them. */ blind: boolean }
@@ -129,13 +147,15 @@ export const api = {
     invoke<void>("rule_add", { kind, input, allow, category }),
   toggleRule: (id: number, enabled: boolean) => invoke<void>("rule_toggle", { id, enabled }),
   deleteRule: (id: number) => invoke<void>("rule_delete", { id }),
-  importRules: () => invoke<void>("rules_import"),
+  importRules: (sites: string[]) => invoke<void>("rules_import", { sites }),
   pickProgram: () => invoke<string | null>("pick_program"),
   bridge: () => invoke<Bridge>("bridge_info"),
   newToken: () => invoke<void>("bridge_new_token"),
 
   dashboard: () => invoke<Dashboard>("dashboard"),
   analytics: (from: string, to: string) => invoke<Analytics>("analytics", { from, to }),
+  recap: (back: number) => invoke<Recap>("recap", { back }),
+  snooze: () => invoke<void>("snooze"),
   rewards: () => invoke<Rewards>("rewards_overview"),
   exportData: () => invoke<string | null>("export_data"),
   clearData: (what: "history" | "statistics") => invoke<void>("clear_data", { what }),

@@ -49,7 +49,15 @@ pub struct Session {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+pub struct Snooze {
+    pub used: u32,
+    /// The rule that is resting, and the Unix time it wakes.
+    pub pattern: Option<String>,
+    pub until: i64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Timer {
     pub session: Option<Session>,
     /// Focus sessions finished since the last long break.
@@ -60,6 +68,7 @@ pub struct Timer {
     pub next: Option<Kind>,
     /// Set when a session came back from disk after an unexpected exit.
     pub recovered: bool,
+    pub snooze: Snooze,
 }
 
 /// A gap this long between one-second ticks means the PC slept; that time is not focus.
@@ -89,6 +98,10 @@ impl Timer {
         }
         s.elapsed_ms = (s.elapsed_ms + delta_ms).min(s.planned_ms);
         if s.elapsed_ms == s.planned_ms { Tick::Finished } else { Tick::Running }
+    }
+    /// True once, when a snooze has run out.
+    pub fn wake(&mut self, now: i64) -> bool {
+        now >= self.snooze.until && self.snooze.pattern.take().is_some()
     }
     /// Takes the finished session and says what comes next.
     pub fn finish(&mut self, s: &Settings) -> Option<(Session, Kind)> {
@@ -136,6 +149,17 @@ mod tests {
         assert_eq!(t.session.as_ref().unwrap().elapsed_ms, 3000);
         assert!(t.finish(&Settings::default()).is_some());
         assert!(t.finish(&Settings::default()).is_none());
+    }
+
+    #[test]
+    fn snooze_wakes_once() {
+        let mut t = timer(Kind::Pomodoro, 3000);
+        assert!(!t.wake(100));
+        t.snooze = Snooze { used: 1, pattern: Some("x.com".into()), until: 100 };
+        assert!(!t.wake(99));
+        assert!(t.wake(100));
+        assert!(!t.wake(101));
+        assert_eq!(t.snooze.used, 1);
     }
 
     #[test]

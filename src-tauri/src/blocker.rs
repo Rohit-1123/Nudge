@@ -1,5 +1,5 @@
 //! One distraction, start to finish: check, react, reach, close, record.
-use crate::{focus::App, db, rules, settings::BlockMode, shell, win};
+use crate::{focus::{self, App}, db, rules, settings::BlockMode, shell, win};
 use serde::Serialize;
 use serde_json::json;
 use std::{thread::sleep, time::{Duration, Instant}};
@@ -20,6 +20,8 @@ pub struct Reaction {
     pub paw: Option<Paw>,
     /// Which overlay is up, so an old safety timer never touches a newer one.
     pub turn: u64,
+    /// What a snooze would let back in: the rule, and the tab if it was one.
+    pub last: Option<(String, Option<TabRef>)>,
     /// Targets being handled, or warned about recently.
     pub seen: Vec<(String, Instant)>,
     /// The last tab counted. A page that asks "Leave site?" survives a close and must not count twice.
@@ -37,8 +39,52 @@ pub struct Paw {
     intensity: f64,
 }
 
+/// A browser tab and the way to reach its extension.
+type TabRef = (i64, UnboundedSender<String>);
+
+const SNOOZE_SECS: i64 = 5 * 60;
 const WARN_EVERY: Duration = Duration::from_secs(60);
 const SAME_HIT: Duration = Duration::from_secs(4);
+
+/// The rules in force, leaving out one that is snoozed.
+pub fn rules_now(app: &AppHandle) -> Vec<rules::Rule> {
+    let st = app.state::<App>();
+    let resting = st.core.lock().unwrap().timer.snooze.pattern.clone();
+    let mut all = db::rules(&st.db.lock().unwrap()).unwrap_or_default();
+    all.retain(|r| r.allow || Some(&r.pattern) != resting.as_ref());
+    all
+}
+
+/// Lets the last blocked thing back in for five minutes.
+pub fn snooze(app: &AppHandle) -> db::Res<()> {
+    let st = app.state::<App>();
+    {
+        let core = st.core.lock().unwrap();
+        let s = &core.settings;
+        if !core.timer.focusing() || s.block_mode == BlockMode::Strict || core.timer.snooze.used >= s.snoozes {
+            return Err("No snoozes left in this session.".into());
+        }
+    }
+    let last = {
+        let mut r = st.reaction.lock().unwrap();
+        // Clicked before the paw landed: call it off.
+        r.act = None;
+        r.last.take()
+    };
+    let Some((pattern, tab)) = last else { return Err("There is nothing to snooze.".into()) };
+    end(app);
+    {
+        let mut core = st.core.lock().unwrap();
+        let used = core.timer.snooze.used + 1;
+        core.timer.snooze = crate::timer::Snooze { used, pattern: Some(pattern), until: focus::now() + SNOOZE_SECS };
+    }
+    focus::changed(app);
+    if let Some((id, reply)) = tab {
+        let _ = reply.send(json!({ "type": "reopen", "tabId": id }).to_string());
+    }
+    shell::react(app, "happy", "Five minutes, then back to it", 4000);
+    Ok(())
+}
 
 pub fn foreground_changed(app: &AppHandle, w: win::Win) {
     if !app.state::<App>().core.lock().unwrap().timer.focusing() {
@@ -51,16 +97,16 @@ pub fn foreground_changed(app: &AppHandle, w: win::Win) {
 
 pub fn hit(app: &AppHandle, name: &str, target: Target) {
     let st = app.state::<App>();
-    let (settings, category) = {
+    let (settings, category, snoozes) = {
         let core = st.core.lock().unwrap();
         // The extension’s word is not enough: the session and the rule are both checked here.
         match &core.timer.session {
-            Some(s) if core.timer.focusing() => (core.settings.clone(), s.category.clone()),
+            Some(s) if core.timer.focusing() => (core.settings.clone(), s.category.clone(), core.timer.snooze.used),
             _ => return,
         }
     };
     let kind = if matches!(target, Target::App(_)) { "app" } else { "site" };
-    let all = db::rules(&st.db.lock().unwrap()).unwrap_or_default();
+    let all = rules_now(app);
     let Some(pattern) = rules::blocked_by(&all, kind, name, &category) else { return };
 
     let gentle = settings.block_mode == BlockMode::Gentle;
@@ -86,11 +132,20 @@ pub fn hit(app: &AppHandle, name: &str, target: Target) {
     }
 
     let point = aim(&target);
+    let tab = match &target {
+        Target::Tab { id, reply, .. } => Some((*id, reply.clone())),
+        Target::App(_) => None,
+    };
+    st.reaction.lock().unwrap().last = Some((pattern.clone(), tab));
+    if settings.block_mode == BlockMode::Normal && snoozes < settings.snoozes {
+        shell::offer(app, "annoyed", &format!("{pattern} can wait"), 9000, Some(("Give me 5 minutes", "snooze")));
+    } else {
+        shell::react(app, "annoyed", "", 1800);
+    }
     let act: Act = {
         let (app, redirect) = (app.clone(), settings.redirect);
         Box::new(move || close(&app, target, kind, &pattern, redirect))
     };
-    shell::react(app, "annoyed", "", 1800);
     if settings.block_mode == BlockMode::Strict {
         act();
         reach(app, point, Box::new(|| {}));
