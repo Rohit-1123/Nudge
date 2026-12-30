@@ -62,6 +62,8 @@ pub struct Timer {
     pub session: Option<Session>,
     /// Focus sessions finished since the last long break.
     pub cycle: u32,
+    /// The local day `cycle` was counted on. Each day starts a new round.
+    pub cycle_day: String,
     /// The focus session to return to after a break.
     pub last_focus: Option<Session>,
     /// What to offer once a session has finished.
@@ -98,6 +100,18 @@ impl Timer {
         }
         s.elapsed_ms = (s.elapsed_ms + delta_ms).min(s.planned_ms);
         if s.elapsed_ms == s.planned_ms { Tick::Finished } else { Tick::Running }
+    }
+    pub fn new_day(&mut self, today: &str) {
+        if self.cycle_day != today {
+            self.cycle_day = today.into();
+            self.cycle = 0;
+        }
+    }
+    /// Adds time to the current session, up to eight hours in all.
+    pub fn extend(&mut self, ms: u64) {
+        if let Some(s) = &mut self.session {
+            s.planned_ms = (s.planned_ms + ms).min(480 * 60_000).max(s.planned_ms);
+        }
     }
     /// True once, when a snooze has run out.
     pub fn wake(&mut self, now: i64) -> bool {
@@ -149,6 +163,26 @@ mod tests {
         assert_eq!(t.session.as_ref().unwrap().elapsed_ms, 3000);
         assert!(t.finish(&Settings::default()).is_some());
         assert!(t.finish(&Settings::default()).is_none());
+    }
+
+    #[test]
+    fn a_new_day_starts_a_new_round() {
+        let mut t = Timer { cycle: 3, ..Default::default() };
+        t.new_day("2026-12-30");
+        assert_eq!(t.cycle, 0);
+        t.cycle = 2;
+        t.new_day("2026-12-30");
+        assert_eq!(t.cycle, 2);
+    }
+
+    #[test]
+    fn extending_adds_time_up_to_the_limit() {
+        let mut t = timer(Kind::Custom, 60_000);
+        t.extend(300_000);
+        assert_eq!(t.tick(1000), Tick::Running);
+        assert_eq!(t.session.as_ref().unwrap().planned_ms, 360_000);
+        t.extend(u32::MAX as u64);
+        assert_eq!(t.session.unwrap().planned_ms, 480 * 60_000);
     }
 
     #[test]

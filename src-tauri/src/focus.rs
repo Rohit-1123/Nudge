@@ -3,7 +3,7 @@ use crate::{
     blocker::{self, Reaction},
     db::{self, Res},
     rewards,
-    settings::Settings,
+    settings::{BlockMode, Settings},
     shell,
     timer::{Kind, Session, Tick, Timer},
     win,
@@ -11,7 +11,7 @@ use crate::{
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::{
-    sync::{atomic::AtomicUsize, Condvar, Mutex},
+    sync::{Condvar, Mutex},
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager};
@@ -21,6 +21,8 @@ pub struct Core {
     pub timer: Timer,
     pub settings: Settings,
     last_tick: Instant,
+    /// Keeps a companion that only shows during focus around long enough to celebrate.
+    pub linger: Instant,
 }
 
 /// Lock order: `core`, then `db`. Never hold either while calling into a window.
@@ -31,7 +33,11 @@ pub struct App {
     pub reaction: Mutex<Reaction>,
     /// `false`: the session or rules changed. `true`: the pairing token changed.
     pub bridge: broadcast::Sender<bool>,
-    pub browsers: AtomicUsize,
+    /// The program behind each connected extension, or "" if Windows wouldn't say.
+    pub browsers: Mutex<Vec<String>>,
+    /// Counts the waits Strict mode asks for, and whether one is under way.
+    waiting: Mutex<(u64, bool)>,
+    pub opened: Instant,
     pub bridge_error: Mutex<Option<String>>,
     pub update: Mutex<Option<crate::update::Ready>>,
 }
@@ -54,12 +60,14 @@ impl App {
             timer.recovered = true;
         }
         Ok(Self {
-            core: Mutex::new(Core { timer, settings: db::settings(&db), last_tick: Instant::now() }),
+            core: Mutex::new(Core { timer, settings: db::settings(&db), last_tick: Instant::now(), linger: Instant::now() }),
             db: Mutex::new(db),
             wake: Condvar::new(),
             reaction: Mutex::default(),
             bridge: broadcast::channel(16).0,
-            browsers: AtomicUsize::new(0),
+            browsers: Mutex::default(),
+            waiting: Mutex::default(),
+            opened: Instant::now(),
             bridge_error: Mutex::default(),
             update: Mutex::default(),
         })
@@ -78,7 +86,7 @@ fn persist(app: &AppHandle) {
     let st = app.state::<App>();
     let t = st.core.lock().unwrap().timer.clone();
     if let Err(e) = db::set(&st.db.lock().unwrap(), "timer", &t) {
-        eprintln!("nudge: could not save the timer: {e}");
+        log!("could not save the timer: {e}");
     };
 }
 
@@ -122,7 +130,11 @@ pub fn run_clock(app: AppHandle) {
                         shell::tooltip(&app);
                     }
                 }
-                Tick::Slept => changed(&app),
+                Tick::Slept => {
+                    changed(&app);
+                    shell::offer(&app, "tilt", "Paused while your PC slept", 20_000, Some(("Resume", "resume")));
+                    shell::notify(&app, "Timer paused", "Your PC went to sleep. Resume when you’re ready.");
+                }
                 Tick::Finished => finish(&app),
             }
         }
@@ -132,8 +144,11 @@ pub fn run_clock(app: AppHandle) {
 pub fn start(app: &AppHandle, kind: Kind, category: Option<String>, task_id: Option<i64>, minutes: Option<u32>) -> Res<()> {
     stop(app)?;
     let st = app.state::<App>();
+    let today: String =
+        st.db.lock().unwrap().query_row("SELECT date('now', 'localtime')", [], |r| r.get(0)).map_err(db::err)?;
     {
         let mut core = st.core.lock().unwrap();
+        core.timer.new_day(&today);
         let last = core.timer.last_focus.clone();
         let mins = minutes.unwrap_or(kind.minutes(&core.settings)).clamp(1, 480);
         let category = category
@@ -154,6 +169,12 @@ pub fn start(app: &AppHandle, kind: Kind, category: Option<String>, task_id: Opt
         core.timer.snooze = Default::default();
         core.last_tick = Instant::now();
     }
+    // What was blocked last session can't be snoozed in this one.
+    {
+        let mut r = st.reaction.lock().unwrap();
+        r.last = None;
+        r.unwatched.clear();
+    }
     changed(app);
     if kind.is_focus() && crate::bridge::blind(app) {
         shell::react(app, "tilt", "Connect your browser so I can block sites", 7000);
@@ -162,6 +183,81 @@ pub fn start(app: &AppHandle, kind: Kind, category: Option<String>, task_id: Opt
         shell::notify(app, "Break started", "Step away for a bit. I’ll call you back.");
     }
     Ok(())
+}
+
+const WAIT: Duration = Duration::from_secs(10);
+
+/// Runs something that would end or weaken blocking. In a strict session it waits first, so an impulse can pass.
+pub fn loosen(app: &AppHandle, what: &str, act: impl FnOnce(&AppHandle) -> Res<()> + Send + 'static) -> Res<()> {
+    let st = app.state::<App>();
+    let strict = {
+        let core = st.core.lock().unwrap();
+        core.timer.focusing() && core.settings.block_mode == BlockMode::Strict
+    };
+    if !strict {
+        return act(app);
+    }
+    let turn = {
+        let mut w = st.waiting.lock().unwrap();
+        if w.1 {
+            return Err("Something is already waiting. Try again in a few seconds.".into());
+        }
+        *w = (w.0 + 1, true);
+        w.0
+    };
+    let _ = app.emit("wait", json!({ "what": what, "ms": WAIT.as_millis() as u64 }));
+    shell::tell(app, "tilt", &format!("{what} in 10 seconds"), WAIT.as_millis() as u32, ("Keep going", "stay"));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(WAIT);
+        {
+            let st = app.state::<App>();
+            let mut w = st.waiting.lock().unwrap();
+            if *w != (turn, true) {
+                return;
+            }
+            w.1 = false;
+        }
+        let _ = app.emit("wait", ());
+        if let Err(e) = act(&app) {
+            log!("{e}");
+            shell::notify(&app, "That didn’t work", &e);
+        }
+    });
+    Ok(())
+}
+
+/// They thought better of it.
+pub fn stay(app: &AppHandle) {
+    app.state::<App>().waiting.lock().unwrap().1 = false;
+    let _ = app.emit("wait", ());
+}
+
+/// `loosen` for the session itself. If that session ends while waiting, the next one is left alone.
+fn loosen_session(app: &AppHandle, what: &str, act: fn(&AppHandle) -> Res<()>) -> Res<()> {
+    let which = |app: &AppHandle| app.state::<App>().core.lock().unwrap().timer.session.as_ref().map(|s| s.started_at);
+    let asked = which(app);
+    loosen(app, what, move |app| if which(app) == asked { act(app) } else { Ok(()) })
+}
+pub fn ask_pause(app: &AppHandle) -> Res<()> {
+    loosen_session(app, "Pausing", |app| {
+        set_running(app, false);
+        Ok(())
+    })
+}
+pub fn ask_stop(app: &AppHandle) -> Res<()> {
+    loosen_session(app, "Stopping", stop)
+}
+pub fn ask_quit(app: &AppHandle) -> Res<()> {
+    loosen(app, "Quitting", |app| {
+        app.exit(0);
+        Ok(())
+    })
+}
+
+pub fn extend(app: &AppHandle) {
+    app.state::<App>().core.lock().unwrap().timer.extend(5 * 60_000);
+    changed(app);
 }
 
 pub fn set_running(app: &AppHandle, running: bool) {
@@ -216,6 +312,9 @@ fn settle(app: &AppHandle, s: &Session, completed: bool, goal: u32) -> Res<rewar
     Ok(earned)
 }
 
+/// As long as the longest reaction to a finished session.
+const LINGER: Duration = Duration::from_secs(6);
+
 fn finish(app: &AppHandle) {
     let st = app.state::<App>();
     let (done, next, s) = {
@@ -243,7 +342,7 @@ fn finish(app: &AppHandle) {
                 shell::react(app, "celebrate", &text, 6000);
             }
             Err(e) => {
-                eprintln!("nudge: could not save the session: {e}");
+                log!("could not save the session: {e}");
                 shell::notify(app, "Session not saved", &e);
             }
         }
@@ -257,7 +356,13 @@ fn finish(app: &AppHandle) {
         let task = if focus { None } else { st.core.lock().unwrap().timer.last_focus.as_ref().and_then(|l| l.task_id) };
         let _ = start(app, next, None, task, None);
     } else {
+        st.core.lock().unwrap().linger = Instant::now() + LINGER;
         changed(app);
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(LINGER);
+            shell::sync(&app);
+        });
     }
     let _ = app.emit("changed", ());
 }

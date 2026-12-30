@@ -38,6 +38,8 @@ export default function Companion() {
   function act({ run }: Action) {
     setReaction(null);
     if (run === "snooze") api.snooze().catch((e) => react("tilt", String(e), 4000));
+    else if (run === "resume") api.setRunning(true).catch((e) => react("tilt", String(e), 4000));
+    else if (run === "stay") void api.stay();
     else void api.openMain(run);
   }
 

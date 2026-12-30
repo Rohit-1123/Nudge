@@ -1,11 +1,12 @@
 //! Windows, tray, menus and notifications.
 use crate::{
-    db,
+    blocker, db,
     focus::{self, App},
     settings::Settings,
     timer::Kind,
 };
 use serde_json::json;
+use std::{sync::atomic::{AtomicU64, Ordering}, time::{Duration, Instant}};
 use tauri::{
     menu::{ContextMenu, Menu, MenuBuilder, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -24,7 +25,7 @@ fn settings(app: &AppHandle) -> Settings {
 pub fn notify(app: &AppHandle, title: &str, body: &str) {
     if settings(app).notifications {
         if let Err(e) = app.notification().builder().title(title).body(body).show() {
-            eprintln!("nudge: notification failed: {e}");
+            log!("notification failed: {e}");
         }
     }
 }
@@ -33,10 +34,37 @@ pub fn react(app: &AppHandle, mood: &str, text: &str, ms: u32) {
     offer(app, mood, text, ms, None);
 }
 
-/// A reaction with a button in its speech bubble: a label, and `snooze` or the page to open.
+/// A reaction with a button in its speech bubble: a label, and `snooze`, `resume`, `stay` or the page to open.
 pub fn offer(app: &AppHandle, mood: &str, text: &str, ms: u32, action: Option<(&str, &str)>) {
+    if action.is_some() && settings(app).click_through {
+        catch_clicks(app, ms);
+    }
     let action = action.map(|(label, run)| json!({ "label": label, "run": run }));
     let _ = app.emit_to("companion", "react", json!({ "mood": mood, "text": text, "ms": ms, "action": action }));
+}
+
+/// An offer that must reach people who hide their companion too.
+pub fn tell(app: &AppHandle, mood: &str, text: &str, ms: u32, action: (&str, &str)) {
+    offer(app, mood, text, ms, Some(action));
+    if !settings(app).show_companion {
+        notify(app, "Nudge", text);
+    }
+}
+
+/// Lets a click-through companion be clicked while its bubble holds a button.
+fn catch_clicks(app: &AppHandle, ms: u32) {
+    static TURN: AtomicU64 = AtomicU64::new(0);
+    let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    let Some(w) = app.get_webview_window("companion") else { return };
+    let _ = w.set_ignore_cursor_events(false);
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ms as u64));
+        // A newer button is still up; its own timer will finish.
+        if TURN.load(Ordering::SeqCst) == turn {
+            let _ = w.set_ignore_cursor_events(settings(&app).click_through);
+        }
+    });
 }
 
 pub fn open_main(app: &AppHandle, page: Option<&str>) {
@@ -134,6 +162,12 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         Some(_) => m.item(&item("resume", "Resume timer")?).item(&item("stop", "Stop")?),
         None => m.item(&item("start", "Start focus session")?).item(&item("break", "Take a short break")?),
     };
+    if session.is_some() {
+        m = m.item(&item("extend", "Add 5 minutes")?);
+    }
+    if blocker::can_snooze(app) {
+        m = m.item(&item("snooze", "Give me 5 minutes")?);
+    }
     m = m
         .separator()
         .item(&item("open", "Open dashboard")?)
@@ -152,7 +186,7 @@ pub fn on_menu(app: &AppHandle, id: &str) {
         let mut s = settings(app);
         f(&mut s);
         if let Err(e) = save_settings(app, s) {
-            eprintln!("nudge: {e}");
+            log!("{e}");
         }
     };
     match id {
@@ -164,10 +198,16 @@ pub fn on_menu(app: &AppHandle, id: &str) {
         "break" => {
             let _ = focus::start(app, Kind::ShortBreak, None, None, None);
         }
-        "pause" => focus::set_running(app, false),
+        "pause" => {
+            let _ = focus::ask_pause(app);
+        }
+        "extend" => focus::extend(app),
         "resume" => focus::set_running(app, true),
         "stop" => {
-            let _ = focus::stop(app);
+            let _ = focus::ask_stop(app);
+        }
+        "snooze" => {
+            let _ = blocker::snooze(app);
         }
         "open" => open_main(app, None),
         "show" => edit(|s| s.show_companion = true),
@@ -177,7 +217,9 @@ pub fn on_menu(app: &AppHandle, id: &str) {
             s.variant = "default".into();
         }),
         "through" => edit(|s| s.click_through = !s.click_through),
-        "quit" => app.exit(0),
+        "quit" => {
+            let _ = focus::ask_quit(app);
+        }
         _ => {}
     }
 }
@@ -219,7 +261,8 @@ pub fn sync(app: &AppHandle) {
         let show = {
             let st = app.state::<App>();
             let core = st.core.lock().unwrap();
-            core.settings.show_companion && (!core.settings.only_during_focus || core.timer.session.is_some())
+            let wanted = core.timer.session.is_some() || Instant::now() < core.linger;
+            core.settings.show_companion && (!core.settings.only_during_focus || wanted)
         };
         if show != w.is_visible().unwrap_or(false) {
             let _ = if show { w.show() } else { w.hide() };

@@ -33,7 +33,10 @@ pub fn install(app: &AppHandle) -> Res<()> {
     let ready = app.state::<App>().update.lock().unwrap().take();
     let Some(r) = ready else { return Err("There is no update to install.".into()) };
     focus::set_running(app, false);
-    r.update.install(r.installer).map_err(|e| format!("Couldn’t install the update: {e}"))
+    // On success this never returns. After a failure, keep the download so they can try again.
+    let result = r.update.install(&r.installer).map_err(|e| format!("Couldn’t install the update: {e}"));
+    *app.state::<App>().update.lock().unwrap() = Some(r);
+    result
 }
 
 /// Shortly after launch, then once a day.
@@ -46,7 +49,7 @@ pub fn watch(app: AppHandle) {
                 match check(&app).await {
                     Ok(Some(v)) => shell::notify(&app, "Update ready", &format!("Restart Nudge to get version {v}.")),
                     Ok(None) => {}
-                    Err(e) => eprintln!("nudge: {e}"), // often just offline
+                    Err(e) => log!("{e}"), // often just offline
                 }
             }
             tokio::time::sleep(Duration::from_secs(24 * 60 * 60)).await;

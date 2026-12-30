@@ -118,6 +118,7 @@ export function TimerPanel({ simple = false }: { simple?: boolean }) {
               {session.running ? <><Pause size={16} /> Pause</> : <><Play size={16} /> Resume</>}
             </button>
             <button type="button" className="btn btn-plain" onClick={() => attempt(api.stop())}><Square size={14} /> Stop</button>
+            <button type="button" className="btn btn-plain" disabled={session.plannedMs >= 480 * 60_000} onClick={() => attempt(api.extend())}><Plus size={16} /> 5 min</button>
           </>
         )}
       </div>

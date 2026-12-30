@@ -2,7 +2,7 @@ import { Check, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { Choice, Confirm, Loaded, Page, Panel } from "../components/ui";
 import { api, type Task, type TaskInput } from "../lib/api";
-import { duration } from "../lib/format";
+import { duration, plural } from "../lib/format";
 import { attempt, useNudge, useQuery, useSettings } from "../lib/store";
 
 const PRIORITY = ["Low", "Normal", "High"];
@@ -112,16 +112,21 @@ function Editor({ task, close }: { task: TaskInput; close: () => void }) {
 
 function Categories() {
   const list = useQuery(api.categories).data ?? [];
+  const rules = useQuery(api.rules).data ?? [];
   const [name, setName] = useState("");
+  const ask = (category: string) => {
+    const n = rules.filter((r) => r.category === category).length;
+    return n ? `Remove with ${plural(n, "blocking rule")}` : "Remove";
+  };
   return (
     <Panel title="Categories" className="mt-5">
       <ul className="mb-4 flex flex-wrap gap-2">
         {list.map((c) => (
-          <li key={c.id} className="flex h-9 items-center gap-1 rounded-lg bg-sunken px-3 text-sm">
+          <li key={c.id} className="flex min-h-9 items-center gap-1 rounded-lg bg-sunken px-3 text-sm">
             {c.name}
             {!c.builtin && (
-              <button type="button" className="relative -mr-1 grid size-6 place-items-center rounded-md text-muted before:absolute before:-inset-2 hover:text-ink" aria-label={`Remove ${c.name}`} title="Remove"
-                onClick={() => attempt(api.deleteCategory(c.name))}><X size={14} /></button>
+              <Confirm className="relative -mr-1 grid size-6 place-items-center rounded-md text-muted before:absolute before:-inset-2 hover:text-ink" label={`Remove ${c.name}`} ask={ask(c.name)}
+                onConfirm={() => attempt(api.deleteCategory(c.name))}><X size={14} /></Confirm>
             )}
           </li>
         ))}

@@ -37,7 +37,7 @@ function General() {
       <div className="divide-y divide-rule">
         <div className="flex min-h-14 items-center justify-between gap-6 pb-2">
           <label htmlFor="name">What should I call you?</label>
-          <input id="name" name="name" className="field !w-56" maxLength={40} autoComplete="given-name" value={s.name} onChange={(e) => saveSettings({ name: e.target.value })} />
+          <input id="name" name="name" className="field !w-56" maxLength={40} autoComplete="given-name" defaultValue={s.name} onBlur={(e) => saveSettings({ name: e.target.value })} />
         </div>
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-2">
           <span>Theme</span>
@@ -86,7 +86,10 @@ function Privacy() {
       <Panel title="What Nudge keeps">
         <p className="text-muted">Everything stays in one file on this computer. Nudge never records your screen, your keys or the pages you visit. When something is blocked, it saves the rule that matched and the time. The only thing it does online is look for updates on GitHub, which you can turn off under General.</p>
         {where && <p className="mt-3 text-sm break-all select-text">{where}</p>}
-        <button type="button" className="btn btn-plain mt-4" onClick={() => attempt(api.exportData().then((p) => { if (p) say(`Saved to ${p}`); }))}>Export as JSON</button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="btn btn-plain" onClick={() => attempt(api.exportData().then((p) => { if (p) say(`Saved to ${p}`); }))}>Export as JSON</button>
+          <Confirm ask="Replace everything with an export" onConfirm={() => attempt(api.restoreData().then((p) => { if (p) say(`Restored. What was here before is in ${p}`); }))}>Restore an export</Confirm>
+        </div>
       </Panel>
       <Panel title="Start over">
         <div className="divide-y divide-rule">

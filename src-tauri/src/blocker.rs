@@ -22,6 +22,8 @@ pub struct Reaction {
     pub turn: u64,
     /// What a snooze would let back in: the rule, and the tab if it was one.
     pub last: Option<(String, Option<TabRef>)>,
+    /// Browsers already warned about in this session.
+    pub unwatched: Vec<String>,
     /// Targets being handled, or warned about recently.
     pub seen: Vec<(String, Instant)>,
     /// The last tab counted. A page that asks "Leave site?" survives a close and must not count twice.
@@ -55,15 +57,23 @@ pub fn rules_now(app: &AppHandle) -> Vec<rules::Rule> {
     all
 }
 
+fn snoozes_left(app: &AppHandle) -> bool {
+    let st = app.state::<App>();
+    let core = st.core.lock().unwrap();
+    let s = &core.settings;
+    core.timer.focusing() && s.block_mode == BlockMode::Normal && core.timer.snooze.used < s.snoozes
+}
+
+/// Whether the menu should offer a snooze, for when the companion's own button is out of reach.
+pub fn can_snooze(app: &AppHandle) -> bool {
+    snoozes_left(app) && app.state::<App>().reaction.lock().unwrap().last.is_some()
+}
+
 /// Lets the last blocked thing back in for five minutes.
 pub fn snooze(app: &AppHandle) -> db::Res<()> {
     let st = app.state::<App>();
-    {
-        let core = st.core.lock().unwrap();
-        let s = &core.settings;
-        if !core.timer.focusing() || s.block_mode == BlockMode::Strict || core.timer.snooze.used >= s.snoozes {
-            return Err("No snoozes left in this session.".into());
-        }
+    if !snoozes_left(app) {
+        return Err("No snoozes left in this session.".into());
     }
     let last = {
         let mut r = st.reaction.lock().unwrap();
@@ -87,12 +97,49 @@ pub fn snooze(app: &AppHandle) -> db::Res<()> {
 }
 
 pub fn foreground_changed(app: &AppHandle, w: win::Win) {
-    if !app.state::<App>().core.lock().unwrap().timer.focusing() {
+    if !app.state::<App>().core.lock().unwrap().timer.focusing() || win::is_dialog(w) {
         return;
     }
     if let Some(exe) = win::exe_name(w) {
+        if let Some(name) = rules::browser_name(&exe) {
+            watch_browser(app, exe.clone(), name);
+        }
         hit(app, &exe, Target::App(w));
     }
+}
+
+/// Says so, once a session, when websites can be opened in a browser Nudge can't see into.
+// ponytail: goes by program, so a second profile without the extension is missed. Have it report its profile if that matters.
+fn watch_browser(app: &AppHandle, exe: String, name: &'static str) {
+    let st = app.state::<App>();
+    let connected = move |app: &AppHandle| {
+        let list = app.state::<App>().browsers.lock().unwrap().clone();
+        list.iter().any(|b| *b == exe || b.is_empty())
+    };
+    if connected(app) || st.reaction.lock().unwrap().unwatched.iter().any(|b| b == name) {
+        return;
+    }
+    st.reaction.lock().unwrap().unwatched.push(name.into());
+    // A browser that just opened needs a moment to connect, and one that was open before Nudge looks once a minute.
+    let wait = Duration::from_secs(10).max(Duration::from_secs(75).saturating_sub(st.opened.elapsed()));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        sleep(wait);
+        let category = {
+            let st = app.state::<App>();
+            let core = st.core.lock().unwrap();
+            core.timer.session.as_ref().filter(|_| core.timer.focusing()).map(|s| s.category.clone())
+        };
+        let Some(category) = category else { return };
+        let all = rules_now(&app);
+        let firefox = name == "Firefox";
+        let blocked = firefox && rules::blocked_by(&all, "app", "firefox.exe", &category).is_some();
+        if connected(&app) || blocked || !all.iter().any(|r| !r.allow && rules::applies(r, "site", &category)) {
+            return;
+        }
+        let label = if firefox { "Block Firefox" } else { "Connect it" };
+        shell::tell(&app, "tilt", &format!("I can’t see {name}"), 12_000, (label, "settings/blocking"));
+    });
 }
 
 pub fn hit(app: &AppHandle, name: &str, target: Target) {
@@ -139,6 +186,7 @@ pub fn hit(app: &AppHandle, name: &str, target: Target) {
     st.reaction.lock().unwrap().last = Some((pattern.clone(), tab));
     if settings.block_mode == BlockMode::Normal && snoozes < settings.snoozes {
         shell::offer(app, "annoyed", &format!("{pattern} can wait"), 9000, Some(("Give me 5 minutes", "snooze")));
+        shell::sync(app); // puts the same offer in the menu
     } else {
         shell::react(app, "annoyed", "", 1800);
     }
@@ -207,7 +255,7 @@ fn record(app: &AppHandle, kind: &str, pattern: &str, closed: bool) {
         rusqlite::params![kind, pattern, closed],
     );
     if let Err(e) = r {
-        eprintln!("nudge: could not record a distraction: {e}");
+        log!("could not record a distraction: {e}");
     }
     let _ = app.emit("changed", ());
 }

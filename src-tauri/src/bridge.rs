@@ -1,9 +1,9 @@
 //! Local WebSocket for the browser extension: loopback only, extension origins only, token first.
-use crate::{blocker, focus::App, db, rules};
+use crate::{blocker, focus::App, db, rules, win};
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::json;
-use std::{sync::atomic::Ordering, time::Duration};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::{net::{TcpListener, TcpStream}, sync::mpsc, time};
 use tokio_tungstenite::{
@@ -32,7 +32,7 @@ pub fn share_token(app: &AppHandle) {
     let file = app.path().resource_dir().map(|d| d.join("extension").join("pairing.json"));
     if let Ok(f) = file {
         if let Err(e) = std::fs::write(f, json!({ "token": token }).to_string()) {
-            eprintln!("nudge: automatic pairing is off: {e}");
+            log!("automatic pairing is off: {e}");
         }
     }
 }
@@ -41,7 +41,7 @@ pub fn share_token(app: &AppHandle) {
 pub fn blind(app: &AppHandle) -> bool {
     let st = app.state::<App>();
     let rules = db::rules(&st.db.lock().unwrap()).unwrap_or_default();
-    st.browsers.load(Ordering::SeqCst) == 0 && rules.iter().any(|r| r.enabled && !r.allow && r.kind == "site")
+    st.browsers.lock().unwrap().is_empty() && rules.iter().any(|r| r.enabled && !r.allow && r.kind == "site")
 }
 
 #[derive(Deserialize)]
@@ -56,20 +56,28 @@ pub fn serve(app: AppHandle) {
     share_token(&app);
     let port = port();
     tauri::async_runtime::spawn(async move {
-        let listener = match TcpListener::bind(("127.0.0.1", port)).await {
-            Ok(l) => l,
-            Err(e) => {
-                *app.state::<App>().bridge_error.lock().unwrap() =
-                    Some(format!("Port {port} is in use by another program ({e}). Close it and restart Nudge."));
+        let listener = loop {
+            let (l, problem) = match TcpListener::bind(("127.0.0.1", port)).await {
+                Ok(l) => (Some(l), None),
+                Err(e) => (None, Some(format!("Another program is using port {port} ({e}). Close it and Nudge will connect within a minute."))),
+            };
+            let old = std::mem::replace(&mut *app.state::<App>().bridge_error.lock().unwrap(), problem.clone());
+            if old != problem {
+                if let Some(p) = &problem {
+                    log!("{p}");
+                }
                 let _ = app.emit("bridge", ());
-                return;
+            }
+            match l {
+                Some(l) => break l,
+                None => time::sleep(Duration::from_secs(30)).await,
             }
         };
         loop {
             match listener.accept().await {
-                Ok((stream, _)) => {
+                Ok((stream, from)) => {
                     let app = app.clone();
-                    tauri::async_runtime::spawn(async move { client(app, stream).await });
+                    tauri::async_runtime::spawn(async move { client(app, stream, from.port()).await });
                 }
                 Err(_) => time::sleep(Duration::from_millis(500)).await,
             }
@@ -98,7 +106,7 @@ fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |d, (x, y)| d | (x ^ y)) == 0
 }
 
-async fn client(app: AppHandle, stream: TcpStream) {
+async fn client(app: AppHandle, stream: TcpStream, from: u16) {
     #[allow(clippy::result_large_err)]
     let check = |req: &Request, res: Response| -> Result<Response, ErrorResponse> {
         let origin = req.headers().get("origin").and_then(|o| o.to_str().ok()).unwrap_or("");
@@ -126,7 +134,8 @@ async fn client(app: AppHandle, stream: TcpStream) {
     let st = app.state::<App>();
     let mut changed = st.bridge.subscribe();
     let (tx, mut replies) = mpsc::unbounded_channel::<String>();
-    st.browsers.fetch_add(1, Ordering::SeqCst);
+    let exe = win::peer_exe(from, port()).unwrap_or_default();
+    st.browsers.lock().unwrap().push(exe.clone());
     let _ = app.emit("bridge", ());
 
     // Traffic under every 30 s keeps the extension's worker alive while it is connected.
@@ -160,6 +169,11 @@ async fn client(app: AppHandle, stream: TcpStream) {
             _ = beat.tick() => out = Some(json!({ "type": "ping" }).to_string()),
         }
     }
-    st.browsers.fetch_sub(1, Ordering::SeqCst);
+    {
+        let mut all = st.browsers.lock().unwrap();
+        if let Some(i) = all.iter().position(|b| *b == exe) {
+            all.swap_remove(i);
+        }
+    }
     let _ = app.emit("bridge", ());
 }

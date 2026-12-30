@@ -1,5 +1,5 @@
 use crate::{rules::Rule, settings::Settings, timer::Session};
-use rusqlite::{params, types::ValueRef, Connection, OptionalExtension, Params};
+use rusqlite::{params, params_from_iter, types::{Value as Sql, ValueRef}, Connection, OptionalExtension, Params};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -204,6 +204,55 @@ pub fn recap(c: &Connection, back: u32) -> Res<Value> {
     }))
 }
 
+/// Every table a person's data lives in; tasks come before the sessions that point at them.
+const TABLES: [&str; 7] = ["tasks", "categories", "rules", "sessions", "distractions", "xp_events", "achievements"];
+
+/// Everything worth moving to another computer. The pairing code stays behind.
+pub fn dump(c: &Connection) -> Res<Value> {
+    let mut out = Map::new();
+    for t in TABLES {
+        out.insert(t.into(), Value::Array(rows(c, &format!("SELECT * FROM {t}"), [])?));
+    }
+    out.insert("settings".into(), json!(settings(c)));
+    Ok(Value::Object(out))
+}
+
+/// Replaces the tables with an export's, or changes nothing at all.
+pub fn restore(c: &mut Connection, data: &Value) -> Res<()> {
+    let tx = c.transaction().map_err(err)?;
+    for t in TABLES.iter().rev() {
+        tx.execute(&format!("DELETE FROM {t}"), []).map_err(err)?;
+    }
+    for t in TABLES {
+        let list = data[t].as_array().ok_or("That file isn’t a Nudge export.")?;
+        // Names and types come from our own schema; the file only supplies values.
+        let columns = rows(&tx, &format!("SELECT name, type FROM pragma_table_info('{t}')"), [])?;
+        for row in list {
+            let (mut names, mut values) = (vec![], vec![]);
+            for col in &columns {
+                let (name, kind) = (col["name"].as_str().unwrap_or(""), col["type"].as_str().unwrap_or(""));
+                let Some(v) = row.get(name) else { continue };
+                values.push(match (kind, v) {
+                    (_, Value::Null) => Sql::Null,
+                    ("INTEGER", v) if v.is_i64() => Sql::Integer(v.as_i64().unwrap_or(0)),
+                    // The same checks as typing a rule in, so a file can't block Windows itself.
+                    ("TEXT", Value::String(s)) if t == "rules" && name == "pattern" => {
+                        let app = row["kind"] == "app";
+                        Sql::Text(if app { crate::rules::normalize_app(s)? } else { crate::rules::normalize_site(s)? })
+                    }
+                    ("TEXT", Value::String(s)) => Sql::Text(s.clone()),
+                    _ => return Err(format!("That file has a damaged entry in {t}: {name}.")),
+                });
+                names.push(name);
+            }
+            let marks = vec!["?"; names.len()].join(", ");
+            tx.execute(&format!("INSERT INTO {t} ({}) VALUES ({marks})", names.join(", ")), params_from_iter(values))
+                .map_err(|e| format!("That file has a damaged entry in {t}: {e}"))?;
+        }
+    }
+    tx.commit().map_err(err)
+}
+
 #[cfg(test)]
 pub fn memory() -> Connection {
     let mut c = Connection::open_in_memory().unwrap();
@@ -261,6 +310,33 @@ mod tests {
         counts.sort();
         assert_eq!(counts, [1, 3]);
         assert_eq!(d["todayBlocked"], 3);
+    }
+
+    #[test]
+    fn an_export_comes_back_whole_and_a_bad_one_changes_nothing() {
+        let mut c = memory();
+        c.execute_batch(
+            "INSERT INTO tasks (id, title, category) VALUES (7, 'Essay', 'Study');
+             INSERT INTO sessions (kind, category, task_id, started_at, ended_at, planned_secs, focus_secs, completed, day)
+             VALUES ('deep', 'Study', 7, 1, 2, 60, 60, 1, '2026-12-30');
+             INSERT INTO rules (kind, pattern, category) VALUES ('site', 'youtube.com/watch?v=ab-1', 'Study'), ('app', 'steam.exe', NULL);
+             INSERT INTO xp_events (amount, reason) VALUES (50, 'goal'); INSERT INTO achievements (id) VALUES ('first');
+             INSERT INTO distractions (kind, target, closed) VALUES ('site', 'x.com', 1);",
+        )
+        .unwrap();
+        let saved: Value = serde_json::from_str(&dump(&c).unwrap().to_string()).unwrap();
+        let mut other = memory();
+        restore(&mut other, &saved).unwrap();
+        assert_eq!(dump(&other).unwrap(), saved);
+
+        let mut protected = saved.clone();
+        protected["rules"][1]["pattern"] = json!("explorer.exe");
+        let mut wrong_type = saved.clone();
+        wrong_type["sessions"][0]["focus_secs"] = json!("lots");
+        for bad in [json!({}), json!([]), protected, wrong_type] {
+            assert!(restore(&mut c, &bad).is_err());
+            assert_eq!(dump(&c).unwrap(), saved);
+        }
     }
 
     #[test]

@@ -12,20 +12,38 @@ pub struct Rule {
     pub enabled: bool,
 }
 
-pub const BROWSERS: [&str; 8] = [
-    "chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe", "arc.exe", "firefox.exe",
+/// Browsers the extension covers. Firefox is not one, so it can be blocked as an app.
+pub const BROWSERS: [&str; 7] = [
+    "chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe", "arc.exe",
 ];
+/// What people call a browser, for the ones websites can be opened in without Nudge knowing.
+pub fn browser_name(exe: &str) -> Option<&'static str> {
+    Some(match exe {
+        "chrome.exe" => "Chrome",
+        "msedge.exe" => "Edge",
+        "brave.exe" => "Brave",
+        "vivaldi.exe" => "Vivaldi",
+        "opera.exe" => "Opera",
+        "chromium.exe" => "Chromium",
+        "arc.exe" => "Arc",
+        "firefox.exe" => "Firefox",
+        _ => return None,
+    })
+}
 /// Closing these would take the desktop, or Nudge itself, down with them.
 const PROTECTED: [&str; 9] = [
     "explorer.exe", "nudge.exe", "taskmgr.exe", "applicationframehost.exe", "shellexperiencehost.exe",
     "searchhost.exe", "startmenuexperiencehost.exe", "systemsettings.exe", "lockapp.exe",
 ];
 
-/// Turns what a person pastes into `host` or `host/path`.
+/// Turns what a person pastes into `host` or `host/path`. The query goes, except the video in `watch?v=`:
+/// without it, allowing one video would allow them all.
 pub fn normalize_site(input: &str) -> Result<String, String> {
     let s = input.trim().to_lowercase();
     let s = s.split_once("://").map_or(s.as_str(), |(_, rest)| rest);
-    let s = s.split(['?', '#']).next().unwrap_or("").trim_end_matches('/');
+    let s = s.split('#').next().unwrap_or("");
+    let (s, query) = s.split_once('?').unwrap_or((s, ""));
+    let s = s.trim_end_matches('/');
     let (host, path) = s.split_once('/').unwrap_or((s, ""));
     let host = host.split(':').next().unwrap_or("");
     let host = host.strip_prefix("www.").or(host.strip_prefix("*.")).unwrap_or(host);
@@ -34,6 +52,12 @@ pub fn normalize_site(input: &str) -> Result<String, String> {
         && host.split('.').all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'));
     if !ok {
         return Err("Enter a website like youtube.com".into());
+    }
+    let video = query.split('&').find_map(|q| q.strip_prefix("v=")).filter(|v| !v.is_empty());
+    match (host, path, video) {
+        ("youtu.be", id, _) if !id.is_empty() => return Ok(format!("youtube.com/watch?v={id}")),
+        (_, "watch", Some(id)) => return Ok(format!("{host}/watch?v={id}")),
+        _ => {}
     }
     Ok(if path.is_empty() { host.into() } else { format!("{host}/{path}") })
 }
@@ -53,12 +77,12 @@ pub fn normalize_app(input: &str) -> Result<String, String> {
     Ok(name)
 }
 
-/// `address` is `host/path` with no scheme or query.
+/// `address` is `host/path` with no scheme, and no query except `watch?v=`.
 fn site_matches(pattern: &str, address: &str) -> bool {
     let (ph, pp) = pattern.split_once('/').unwrap_or((pattern, ""));
     let (h, p) = address.split_once('/').unwrap_or((address, ""));
     let host = h == ph || h.strip_suffix(ph).is_some_and(|r| r.ends_with('.'));
-    host && (pp.is_empty() || p == pp || p.strip_prefix(pp).is_some_and(|r| r.starts_with('/')))
+    host && (pp.is_empty() || p == pp || p.strip_prefix(pp).is_some_and(|r| r.starts_with(['/', '?'])))
 }
 
 pub fn applies(r: &Rule, kind: &str, category: &str) -> bool {
@@ -110,12 +134,27 @@ mod tests {
     }
 
     #[test]
+    fn one_video_is_not_every_video() {
+        let one = normalize_site("https://www.youtube.com/watch?app=desktop&v=aB-1&t=9s").unwrap();
+        assert_eq!(one, "youtube.com/watch?v=ab-1");
+        assert_eq!(normalize_site("https://youtu.be/aB-1?si=x").unwrap(), one);
+        let r = [rule("site", "youtube.com", false, None), rule("site", &one, true, None)];
+        assert!(blocked_by(&r, "site", "youtube.com/watch?v=ab-1", "Study").is_none());
+        assert!(blocked_by(&r, "site", "youtube.com/watch?v=ab-12", "Study").is_some());
+        assert!(blocked_by(&r, "site", "youtube.com/watch", "Study").is_some());
+        // A rule for the page itself still covers its videos.
+        let r = [rule("site", "youtube.com/watch", false, None)];
+        assert!(blocked_by(&r, "site", "youtube.com/watch?v=ab-1", "Study").is_some());
+    }
+
+    #[test]
     fn normalizes_and_refuses() {
         assert_eq!(normalize_site(" https://www.YouTube.com/feed/?a=1 ").unwrap(), "youtube.com/feed");
         assert!(normalize_site("youtube").is_err());
         assert!(normalize_site("a b.com").is_err());
         assert_eq!(normalize_app(r"C:\Games\Steam.exe").unwrap(), "steam.exe");
         assert!(normalize_app("chrome").is_err());
+        assert_eq!(normalize_app("firefox").unwrap(), "firefox.exe");
         assert!(normalize_app("explorer.exe").is_err());
     }
 }

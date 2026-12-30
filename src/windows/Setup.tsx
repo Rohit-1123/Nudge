@@ -48,7 +48,7 @@ export function Setup() {
           </div>
           <div>
             <label className="label" htmlFor="setup-name">Your name, if you’d like a greeting</label>
-            <input id="setup-name" className="field" maxLength={40} autoComplete="given-name" value={s.name} onChange={(e) => saveSettings({ name: e.target.value })} />
+            <input id="setup-name" className="field" maxLength={40} autoComplete="given-name" defaultValue={s.name} onBlur={(e) => saveSettings({ name: e.target.value })} />
           </div>
         </>
       )}

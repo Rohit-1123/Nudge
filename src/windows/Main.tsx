@@ -44,6 +44,25 @@ function useTheme(theme: string) {
   }, [theme]);
 }
 
+/** Strict mode's pause for thought, with a way back. */
+function Wait() {
+  const wait = useNudge((n) => n.wait);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!wait) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [wait]);
+  if (!wait) return null;
+  return (
+    <div role="alert" className="fixed top-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-board py-2 pr-2 pl-4 text-sm text-board-type shadow-panel">
+      <p>{wait.what} in <span className="num" aria-hidden="true">{Math.min(10, Math.max(1, Math.ceil((wait.until - now) / 1000)))}</span><span className="sr-only">10</span> s</p>
+      <button type="button" className="btn btn-plain" onClick={() => void api.stay()}>Keep going</button>
+    </div>
+  );
+}
+
 export default function Main() {
   const s = useSettings();
   const message = useNudge((n) => n.message);
@@ -92,6 +111,7 @@ export default function Main() {
           <page.View />
         </Suspense>
       </main>
+      <Wait />
       {toast}
     </div>
   );

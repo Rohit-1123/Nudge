@@ -9,12 +9,14 @@ interface Store {
   /** Goes up whenever stored data changes, so open queries refetch. */
   revision: number;
   message: string | null;
+  /** Something Strict mode is making them wait for, and when it happens. */
+  wait: { what: string; until: number } | null;
   version: string;
   /** A newer version, downloaded and waiting for a restart. */
   update: string | null;
 }
 
-export const useNudge = create<Store>(() => ({ timer: null, settings: null, revision: 0, message: null, version: "", update: null }));
+export const useNudge = create<Store>(() => ({ timer: null, settings: null, revision: 0, message: null, wait: null, version: "", update: null }));
 
 /** Loads state and follows the Rust core. Every window calls this once. */
 export async function connect() {
@@ -22,6 +24,7 @@ export async function connect() {
     listen<Timer>("timer", (e) => useNudge.setState({ timer: e.payload })),
     listen<Settings>("settings", (e) => useNudge.setState({ settings: e.payload })),
     listen<string>("update", (e) => useNudge.setState({ update: e.payload })),
+    listen<{ what: string; ms: number } | null>("wait", ({ payload: p }) => useNudge.setState({ wait: p && { what: p.what, until: Date.now() + p.ms } })),
     listen("bridge", () => useNudge.setState((s) => ({ revision: s.revision + 1 }))),
     listen("changed", () => useNudge.setState((s) => ({ revision: s.revision + 1 }))),
   ]);

@@ -16,7 +16,7 @@ export function FocusSettings() {
       <Minutes label="Daily goal" min={5} max={1440} value={s.dailyGoalMin} onChange={(dailyGoalMin) => saveSettings({ dailyGoalMin })} />
       <Switch label="Start breaks automatically" checked={s.autoBreak} onChange={(autoBreak) => saveSettings({ autoBreak })} />
       <Switch label="Start the next session automatically" checked={s.autoNext} onChange={(autoNext) => saveSettings({ autoNext })} />
-      <Switch label="Strict mode" hint="Closes distractions at once, before the paw arrives" checked={s.blockMode === "strict"}
+      <Switch label="Strict mode" hint="Closes distractions at once, and makes you wait 10 seconds to pause or stop" checked={s.blockMode === "strict"}
         onChange={(on) => saveSettings({ blockMode: on ? "strict" : "normal" })} />
       <div className="flex min-h-11 items-center justify-between gap-6 py-1">
         <label htmlFor="default-category">Default category</label>

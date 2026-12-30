@@ -9,7 +9,7 @@ import { Choice, Confirm, Loaded, Minutes, Panel, Switch } from "./ui";
 const MODES: Record<BlockMode, string> = {
   gentle: "Your companion objects, and nothing is closed.",
   normal: "The paw reaches over, then the tab or window closes.",
-  strict: "Distractions close at once. The paw follows.",
+  strict: "Distractions close at once. Pausing, stopping, quitting or loosening a rule takes 10 seconds, so you can change your mind.",
 };
 
 export function Blocking() {
@@ -33,8 +33,8 @@ export function Blocking() {
             <RuleList title="Blocked websites" kind="site" allow={false} rules={all} placeholder="youtube.com"
               empty="No websites yet. Add one, or start with the usual suspects."
               aside={<button type="button" className="btn btn-plain" onClick={() => attempt(api.importRules(COMMON_SITES))}>Add common sites</button>} />
-            <RuleList title="Always allowed websites" kind="site" allow rules={all} placeholder="youtube.com/playlist"
-              empty="An allowed address wins over a blocked one, such as one playlist on a blocked site." />
+            <RuleList title="Always allowed websites" kind="site" allow rules={all} placeholder="youtube.com/watch?v=…"
+              empty="An allowed address wins over a blocked one, such as one video on a blocked site." />
             <RuleList title="Blocked apps" kind="app" allow={false} rules={all} placeholder="steam.exe"
               empty="No apps yet. Nudge asks an app to close, so you can still save your work." />
           </>
@@ -87,10 +87,10 @@ function Browser() {
       <details className="mt-4">
         <summary className="text-sm text-muted">{b?.browsers ? "Add another browser or replace the code" : "Still not connected?"}</summary>
         {!!b?.browsers && <ConnectSteps />}
-        <p className="mt-4 text-sm text-muted">Pairing is automatic. If it fails, click the Nudge icon in the browser and paste the pairing code. For private windows, allow the extension in Incognito on its details page.</p>
+        <p className="mt-4 text-sm text-muted">Pairing is automatic, also after you replace the code. If it fails, click the Nudge icon in the browser and paste the pairing code. For private windows, allow the extension in Incognito on its details page.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Copy text={b?.token ?? ""}>Copy pairing code</Copy>
-          <Confirm className="btn btn-quiet" ask="Disconnect browsers and replace it" onConfirm={() => attempt(api.newToken()).then(q.retry)}>New code</Confirm>
+          <Confirm className="btn btn-quiet" ask="Replace the code" onConfirm={() => attempt(api.newToken()).then(q.retry)}>New code</Confirm>
         </div>
       </details>
     </Panel>

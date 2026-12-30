@@ -47,7 +47,11 @@ Rust makes every decision; the windows only draw.
 | `src/characters` | The characters |
 | `extension/` | The Manifest V3 extension |
 
-**Safety.** Apps get the same request as clicking the X, so they can still ask to save; nothing is terminated. Browsers and Windows' own programs can't be added as blocked apps. If the paw animation fails, a timer finishes the close.
+**Safety.** Apps get the same request as clicking the X, so they can still ask to save; nothing is terminated. Browsers the extension supports and Windows' own programs can't be added as blocked apps. If the paw animation fails, a timer finishes the close.
+
+**Errors.** Use `log!`, not `eprintln!`. It also writes to `nudge.log` beside the database.
+
+**Strict mode.** Anything that ends or weakens blocking goes through `focus::loosen`, which waits 10 seconds in a strict session.
 
 **Privacy.** The extension compares addresses inside the browser and sends one only when it matches a rule during a session. The database keeps the rule that matched, not the address. The bridge accepts only extension origins with the pairing code.
 

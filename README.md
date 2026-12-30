@@ -20,9 +20,9 @@ If you open YouTube, Instagram, a game or anything else on your list, it frowns,
 
 ![The Nudge dashboard with a running timer, today's progress and recent activity](docs/dashboard.png)
 
-- **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like.
+- **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like. In the flow? Add five minutes.
 - **Distraction blocking.** You choose the websites and apps. Nothing is blocked outside a session.
-- **Five more minutes.** Really need that video? Click **Give me 5 minutes** when the paw appears. You get one per session, or as many as you allow.
+- **Five more minutes.** Really need that video? Click **Give me 5 minutes** when the paw appears. You get one per session, or as many as you allow. It’s also in the Nudge icon’s menu by the clock.
 - **Background sounds.** Rain, waves or soft noise while you focus. Off unless you want it.
 - **Tasks.** Write down what you're working on and see how long it really took.
 - **Progress.** Daily goals, streaks and charts of your week. Missing one day doesn't break your streak. On Sunday evening your companion shows you how the week went.
@@ -40,7 +40,7 @@ It works on Windows 10 and 11, and keeps itself up to date.
 
 ## Set up website blocking
 
-Apps are blocked without any setup. For websites, your browser needs the Nudge extension. You do this once, and it works in Chrome, Edge, Brave and similar browsers, but not Firefox.
+Apps are blocked without any setup. For websites, your browser needs the Nudge extension. You do this once, and it works in Chrome, Edge, Brave and similar browsers, but not Firefox. You can block Firefox itself: add `firefox.exe` under **Blocked apps**.
 
 Nudge walks you through this the first time you open it. To do it later:
 
@@ -57,18 +57,21 @@ Nudge says **1 browser connected** when it's ready.
 | --- | --- |
 | Gentle | Your companion complains, and nothing closes |
 | Normal | The paw reaches over and closes it, unless you ask for five minutes |
-| Strict | It closes at once |
+| Strict | It closes at once. Pausing, stopping, quitting or loosening a rule takes 10 seconds, so you can change your mind |
 
 ## Questions
 
 **A website still opens. Why?**
-Check that a focus session is running, that the site is on your list, and that **Settings, Blocking** says your browser is connected. Private windows need one more step: open the extension's details in your browser and allow it in Incognito.
+Check that a focus session is running, that the site is on your list, and that **Settings, Blocking** says your browser is connected. Each browser needs the extension; your companion tells you when you open one it can’t see. Private windows need one more step: open the extension's details in your browser and allow it in Incognito.
 
 **Could I lose work when it closes an app?**
 Nudge asks the app to close, just like clicking its X, so you still get the chance to save.
 
 **What does it know about me?**
 It doesn't record your screen, your typing or the pages you visit. When it blocks something, it notes which item on your list it was and when. The only thing it does online is check for updates, and you can turn that off.
+
+**How do I move to a new computer?**
+Under **Settings, Privacy and data**, click **Export as JSON**. On the new computer, click **Restore an export** in the same place and pick that file. It replaces what's there, then connect your browser again.
 
 **How do I move, hide or quit it?**
 Drag your companion anywhere. Right-click it for the menu, or use the Nudge icon by the clock.

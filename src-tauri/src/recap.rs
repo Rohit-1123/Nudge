@@ -47,7 +47,7 @@ pub fn watch(app: AppHandle) {
                     shell::notify(&app, "Your week is ready", "See your total, your best day and your top distraction.");
                 }
                 Ok(None) => {}
-                Err(e) => eprintln!("nudge: weekly recap: {e}"),
+                Err(e) => log!("weekly recap: {e}"),
             }
             tokio::time::sleep(Duration::from_secs(60 * 60)).await;
         }

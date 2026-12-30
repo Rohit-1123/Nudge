@@ -74,12 +74,14 @@ async function refresh(version) {
   chrome.runtime.reload();
 }
 
-/** `host/path` without scheme, port, www or query. Null for anything that is not a website. */
+/** `host/path` without scheme, port, www or query, except the video in `watch?v=`. Null for anything that is not a website. */
 function address(url) {
   try {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol)) return null;
-    return (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/+$/, "").toLowerCase();
+    const path = u.pathname.replace(/\/+$/, "");
+    const video = path === "/watch" && u.searchParams.get("v");
+    return (u.hostname.replace(/^www\./, "") + path + (video ? `?v=${video}` : "")).toLowerCase();
   } catch {
     return null;
   }
@@ -90,7 +92,7 @@ function matches(pattern, addr) {
   const cut = (s) => (s.includes("/") ? [s.slice(0, s.indexOf("/")), s.slice(s.indexOf("/") + 1)] : [s, ""]);
   const [ph, pp] = cut(pattern);
   const [h, p] = cut(addr);
-  return (h === ph || h.endsWith("." + ph)) && (!pp || p === pp || p.startsWith(pp + "/"));
+  return (h === ph || h.endsWith("." + ph)) && (!pp || p === pp || p.startsWith(pp + "/") || p.startsWith(pp + "?"));
 }
 
 function blocked(url) {

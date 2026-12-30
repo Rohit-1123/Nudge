@@ -2,13 +2,13 @@ import { FocusSettings } from "../components/FocusSettings";
 import { TimerPanel } from "../components/TimerPanel";
 import { Choice, Page, Panel, Slider } from "../components/ui";
 import { api } from "../lib/api";
-import { plural } from "../lib/format";
+import { day, plural } from "../lib/format";
 import { AMBIENCES, setAmbience, type Ambience } from "../lib/ambience";
 import { saveSettings, useNudge, useQuery, useSettings } from "../lib/store";
 
 export default function Focus() {
   const s = useSettings();
-  const cycle = useNudge((n) => n.timer?.cycle ?? 0);
+  const cycle = useNudge((n) => n.timer?.cycleDay === day() ? n.timer.cycle : 0);
   const on = (useQuery(api.rules).data ?? []).filter((r) => r.enabled && !r.allow).length;
   const left = Math.max(1, s.sessionsBeforeLong - cycle);
   return (

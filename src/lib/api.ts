@@ -16,6 +16,8 @@ export interface Session {
 export interface Timer {
   session: Session | null;
   cycle: number;
+  /** The local day `cycle` was counted on; it starts again each day. */
+  cycleDay: string;
   lastFocus: Session | null;
   next: Kind | null;
   recovered: boolean;
@@ -133,6 +135,9 @@ export const api = {
     invoke<void>("start", { kind, category, taskId, minutes }),
   setRunning: (running: boolean) => invoke<void>("set_running", { running }),
   stop: () => invoke<void>("stop"),
+  extend: () => invoke<void>("extend"),
+  /** Calls off whatever Strict mode is waiting to do. */
+  stay: () => invoke<void>("stay"),
 
   tasks: () => invoke<Task[]>("tasks"),
   saveTask: (task: TaskInput) => invoke<number>("task_save", { task }),
@@ -158,6 +163,7 @@ export const api = {
   snooze: () => invoke<void>("snooze"),
   rewards: () => invoke<Rewards>("rewards_overview"),
   exportData: () => invoke<string | null>("export_data"),
+  restoreData: () => invoke<string | null>("restore_data"),
   clearData: (what: "history" | "statistics") => invoke<void>("clear_data", { what }),
   dataLocation: () => invoke<string | null>("data_location"),
 
