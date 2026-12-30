@@ -61,7 +61,7 @@ export function ConnectSteps() {
   return (
     <ol className="mt-4 grid gap-4">
       {[
-        ["Copy this address, paste it into your browser’s address bar, then turn on Developer mode.",
+        ["Copy this address, paste it into your browser’s address bar, then turn on Developer mode. Leave it on, or the browser switches Nudge off.",
           <><Copy text="chrome://extensions">Copy for Chrome</Copy><Copy text="edge://extensions">Copy for Edge</Copy></>],
         ["Click Load unpacked, paste this folder into the Folder box, and choose Select Folder.",
           <Copy text={b?.folder ?? ""}>Copy folder</Copy>],

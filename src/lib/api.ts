@@ -57,6 +57,7 @@ export interface Settings {
   sessionsBeforeLong: number;
   autoBreak: boolean;
   autoNext: boolean;
+  awayCheck: boolean;
   dailyGoalMin: number;
   defaultCategory: string;
   blockMode: BlockMode;

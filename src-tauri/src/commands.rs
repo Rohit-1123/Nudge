@@ -36,7 +36,7 @@ pub async fn update_check(app: AppHandle) -> Res<Option<String>> {
 }
 #[tauri::command(async)]
 pub fn update_install(app: AppHandle) -> Res<()> {
-    update::install(&app)
+    focus::loosen(&app, "Restarting", update::install)
 }
 
 #[tauri::command]

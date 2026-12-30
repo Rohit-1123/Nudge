@@ -15,7 +15,7 @@ The installer is per user and needs no administrator rights. It is not code-sign
 
 ## Browser extension
 
-The installed app writes its pairing code to `extension/pairing.json` beside the extension, so loading that folder pairs it. Development builds don't write that file: load the repository's `extension` folder and paste the code from Settings, Blocking. To run a debug build beside an installed Nudge, set `NUDGE_PORT` and override `identifier` with `--config`.
+The installed app writes its pairing code to `extension/pairing.json` beside the extension, so loading that folder pairs it. Development builds don't write that file: load the repository's `extension` folder and paste the code from Settings, Blocking. To run a debug build beside an installed Nudge, set `NUDGE_PORT` and override `identifier` with `--config`. Set `NUDGE_FAST` to turn the pause reminder and "Still there?" minutes into seconds.
 
 ## Releases and updates
 

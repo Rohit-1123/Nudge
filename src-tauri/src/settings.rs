@@ -48,6 +48,8 @@ pub struct Settings {
     pub sessions_before_long: u32,
     pub auto_break: bool,
     pub auto_next: bool,
+    /// Ask "Still there?" when the mouse and keyboard go quiet.
+    pub away_check: bool,
     pub daily_goal_min: u32,
     pub default_category: String,
 
@@ -94,6 +96,7 @@ impl Default for Settings {
             sessions_before_long: 4,
             auto_break: false,
             auto_next: false,
+            away_check: false,
             daily_goal_min: 120,
             default_category: "Study".into(),
             block_mode: BlockMode::Normal,

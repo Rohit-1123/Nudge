@@ -1,16 +1,16 @@
 //! Everything that talks to Win32. Only metadata is read: a program's file name and a window's frame.
-use std::{ffi::c_void, io::Write, path::{Path, PathBuf}, sync::mpsc::Sender, sync::OnceLock};
+use std::{ffi::c_void, io::Write, path::{Path, PathBuf}, sync::mpsc::Sender, sync::OnceLock, time::Duration};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, RECT},
     Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS},
     Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT},
     NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, TCP_TABLE_OWNER_PID_CONNECTIONS},
     Networking::WinSock::AF_INET,
-    System::SystemInformation::GetLocalTime,
+    System::SystemInformation::{GetLocalTime, GetTickCount},
     System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
     UI::{
         Accessibility::{SetWinEventHook, HWINEVENTHOOK},
-        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON},
+        Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON},
         WindowsAndMessaging::*,
     },
 };
@@ -173,6 +173,13 @@ pub fn is_open(w: Win) -> bool {
 
 pub fn mouse_down() -> bool {
     unsafe { GetAsyncKeyState(VK_LBUTTON as i32) < 0 }
+}
+
+/// How long since the mouse or keyboard was last used. Windows says when, never what.
+pub fn idle() -> Duration {
+    let mut last = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    let ms = unsafe { if GetLastInputInfo(&mut last) == 0 { 0 } else { GetTickCount().wrapping_sub(last.dwTime) } };
+    Duration::from_millis(ms as u64)
 }
 
 pub fn chime() {

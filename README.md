@@ -20,7 +20,7 @@ If you open YouTube, Instagram, a game or anything else on your list, it frowns,
 
 ![The Nudge dashboard with a running timer, today's progress and recent activity](docs/dashboard.png)
 
-- **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like. In the flow? Add five minutes.
+- **Focus timer.** 25-minute sessions, deep work, breaks, or any length you like. In the flow? Add five minutes. If you forget you paused, your companion reminds you, and it can check you’re still there.
 - **Distraction blocking.** You choose the websites and apps. Nothing is blocked outside a session.
 - **Five more minutes.** Really need that video? Click **Give me 5 minutes** when the paw appears. You get one per session, or as many as you allow. It’s also in the Nudge icon’s menu by the clock.
 - **Background sounds.** Rain, waves or soft noise while you focus. Off unless you want it.
@@ -46,7 +46,7 @@ Nudge walks you through this the first time you open it. To do it later:
 
 1. In Nudge, open **Settings**, then **Blocking**. Click **Add common sites**, or type your own.
 2. Under **Connect your browser**, copy the address for your browser and paste it into the browser's address bar.
-3. Turn on **Developer mode** on that page.
+3. Turn on **Developer mode** on that page, and leave it on. Without it, the browser switches the extension off.
 4. Click **Load unpacked**, paste the folder Nudge gives you, and choose **Select Folder**.
 
 Nudge says **1 browser connected** when it's ready.
@@ -68,7 +68,7 @@ Check that a focus session is running, that the site is on your list, and that *
 Nudge asks the app to close, just like clicking its X, so you still get the chance to save.
 
 **What does it know about me?**
-It doesn't record your screen, your typing or the pages you visit. When it blocks something, it notes which item on your list it was and when. The only thing it does online is check for updates, and you can turn that off.
+It doesn't record your screen, your typing or the pages you visit. If you turn on **Ask if I’m still there**, it checks how long ago you last touched the mouse or keyboard, and nothing more. When it blocks something, it notes which item on your list it was and when. The only thing it does online is check for updates, and you can turn that off.
 
 **How do I move to a new computer?**
 Under **Settings, Privacy and data**, click **Export as JSON**. On the new computer, click **Restore an export** in the same place and pick that file. It replaces what's there, then connect your browser again.

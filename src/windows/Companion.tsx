@@ -40,7 +40,7 @@ export default function Companion() {
     if (run === "snooze") api.snooze().catch((e) => react("tilt", String(e), 4000));
     else if (run === "resume") api.setRunning(true).catch((e) => react("tilt", String(e), 4000));
     else if (run === "stay") void api.stay();
-    else void api.openMain(run);
+    else if (run !== "here") void api.openMain(run); // "here" only needed the click
   }
 
   useEffect(() => {

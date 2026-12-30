@@ -11,7 +11,7 @@ use crate::{
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::{
-    sync::{Condvar, Mutex},
+    sync::{Condvar, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager};
@@ -23,6 +23,12 @@ pub struct Core {
     last_tick: Instant,
     /// Keeps a companion that only shows during focus around long enough to celebrate.
     pub linger: Instant,
+    /// This pause has had its reminder.
+    reminded: bool,
+    /// When "Still there?" was asked, while nobody has answered.
+    asked: Option<Instant>,
+    /// The timer paused itself because nobody answered.
+    left: bool,
 }
 
 /// Lock order: `core`, then `db`. Never hold either while calling into a window.
@@ -60,7 +66,7 @@ impl App {
             timer.recovered = true;
         }
         Ok(Self {
-            core: Mutex::new(Core { timer, settings: db::settings(&db), last_tick: Instant::now(), linger: Instant::now() }),
+            core: Mutex::new(Core { timer, settings: db::settings(&db), last_tick: Instant::now(), linger: Instant::now(), reminded: false, asked: None, left: false }),
             db: Mutex::new(db),
             wake: Condvar::new(),
             reaction: Mutex::default(),
@@ -101,22 +107,94 @@ pub fn changed(app: &AppHandle) {
     blocker::foreground_changed(app, win::foreground());
 }
 
+/// Debug builds can turn these minutes into seconds, so a test needn't wait for them.
+fn minutes(n: u64) -> Duration {
+    let fast = cfg!(debug_assertions) && std::env::var_os("NUDGE_FAST").is_some();
+    Duration::from_secs(if fast { n } else { n * 60 })
+}
+const QUIET_MIN: u64 = 10;
+
+#[derive(Debug, PartialEq)]
+enum Away {
+    Here,
+    Ask,
+    Waiting,
+    Left,
+}
+/// After ten quiet minutes, ask; after one more without an answer, they have left.
+fn away(idle: Duration, asked: Option<Duration>) -> Away {
+    match asked {
+        _ if idle < minutes(QUIET_MIN) => Away::Here,
+        None => Away::Ask,
+        Some(ago) if ago >= minutes(1) => Away::Left,
+        Some(_) => Away::Waiting,
+    }
+}
+
+/// Waits for a session to run. A paused focus session gets one reminder, once someone is there to see it.
+fn until_running<'a>(app: &AppHandle, st: &'a App) -> MutexGuard<'a, Core> {
+    let mut core = st.core.lock().unwrap();
+    while !core.timer.running() {
+        let paused = core.timer.session.as_ref().is_some_and(|s| s.kind.is_focus());
+        if !paused || core.reminded {
+            core = st.wake.wait(core).unwrap();
+            continue;
+        }
+        let left = if core.left { Duration::ZERO } else { minutes(QUIET_MIN).saturating_sub(core.last_tick.elapsed()) };
+        if !left.is_zero() {
+            core = st.wake.wait_timeout(core, left).unwrap().0;
+        } else if win::idle() > Duration::from_secs(5) {
+            core = st.wake.wait_timeout(core, Duration::from_secs(3)).unwrap().0;
+        } else {
+            core.reminded = true;
+            let text = if core.left { "You were away, so I paused" } else { "Still paused. Carry on?" };
+            drop(core);
+            shell::tell(app, "tilt", text, 20_000, ("Resume", "resume"));
+            core = st.core.lock().unwrap();
+        }
+    }
+    (core.reminded, core.left) = (false, false);
+    core
+}
+
 /// One thread. It sleeps on the condvar whenever nothing is running.
 pub fn run_clock(app: AppHandle) {
     std::thread::spawn(move || {
         let st = app.state::<App>();
         let mut beats = 0u32;
         loop {
-            let (tick, woke) = {
-                let mut core = st.core.lock().unwrap();
-                while !core.timer.running() {
-                    core = st.wake.wait(core).unwrap();
-                }
+            let (tick, woke, quiet) = {
+                let core = until_running(&app, &st);
                 let (mut core, _) = st.wake.wait_timeout(core, Duration::from_secs(1)).unwrap();
                 let delta = core.last_tick.elapsed();
                 core.last_tick = Instant::now();
-                (core.timer.tick(delta.as_millis() as u64), core.timer.wake(now()))
+                let tick = core.timer.tick(delta.as_millis() as u64);
+                let mut quiet = Away::Here;
+                if tick == Tick::Running && core.settings.away_check && core.timer.focusing() {
+                    let idle = win::idle();
+                    quiet = away(idle, core.asked.map(|at| at.elapsed()));
+                    match quiet {
+                        Away::Ask => core.asked = Some(Instant::now()),
+                        Away::Waiting => {}
+                        Away::Here | Away::Left => core.asked = None,
+                    }
+                    if let (Away::Left, Some(s)) = (&quiet, core.timer.session.as_mut()) {
+                        // Time nobody was there for isn't focus.
+                        s.elapsed_ms = s.elapsed_ms.saturating_sub(idle.as_millis() as u64);
+                        s.running = false;
+                        core.left = true;
+                    }
+                }
+                (tick, core.timer.wake(now()), quiet)
             };
+            match quiet {
+                Away::Here | Away::Waiting => {}
+                Away::Ask => shell::tell(&app, "tilt", "Still there?", minutes(1).as_millis() as u32, ("I’m here", "here")),
+                Away::Left => {
+                    changed(&app);
+                    continue;
+                }
+            }
             if woke && tick == Tick::Running {
                 shell::react(&app, "tilt", "Time’s up", 3000);
                 changed(&app);
@@ -365,4 +443,22 @@ fn finish(app: &AppHandle) {
         });
     }
     let _ = app.emit("changed", ());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_once_then_leaves_a_minute_later() {
+        let m = |n: u64| Duration::from_secs(n * 60);
+        assert_eq!(away(m(9), None), Away::Here);
+        assert_eq!(away(m(10), None), Away::Ask);
+        assert_eq!(away(m(10), Some(m(0))), Away::Waiting);
+        assert_eq!(away(m(11), Some(m(1))), Away::Left);
+        assert_eq!(away(m(0), Some(m(1))), Away::Here);
+        // Gone since before the session began: they still get their minute.
+        assert_eq!(away(m(40), None), Away::Ask);
+        assert_eq!(away(m(40), Some(m(0))), Away::Waiting);
+    }
 }

@@ -34,7 +34,7 @@ pub fn react(app: &AppHandle, mood: &str, text: &str, ms: u32) {
     offer(app, mood, text, ms, None);
 }
 
-/// A reaction with a button in its speech bubble: a label, and `snooze`, `resume`, `stay` or the page to open.
+/// A reaction with a button in its speech bubble: a label, and `snooze`, `resume`, `stay`, `here` or the page to open.
 pub fn offer(app: &AppHandle, mood: &str, text: &str, ms: u32, action: Option<(&str, &str)>) {
     if action.is_some() && settings(app).click_through {
         catch_clicks(app, ms);
